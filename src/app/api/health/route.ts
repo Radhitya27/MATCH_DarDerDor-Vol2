@@ -10,8 +10,11 @@ export async function GET() {
     try {
       await getStudentDatabase().prepare("SELECT 1 FROM students LIMIT 1").get();
       database = true;
-    } catch {
-      console.error("MATCH database health check failed.");
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+      const diagnosis = typeof code === "string" && /^[A-Z0-9_]{2,45}$/.test(code) ? code :
+        error instanceof Error && /timeout/i.test(error.message) ? "CONNECTION_TIMEOUT" : "UNKNOWN";
+      console.error(`MATCH database health check failed [${diagnosis}].`);
     }
   }
 
