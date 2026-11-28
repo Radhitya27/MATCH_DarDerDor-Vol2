@@ -93,14 +93,18 @@ let initialization: Promise<Client> | undefined;
 export const sessionDuration = 60 * 60 * 24 * 7;
 export const sessionCookie = "match_student_session";
 
+function postgresUrl(): string | undefined {
+  return process.env.MATCH_DATABASE_URL || process.env.POSTGRES_URL;
+}
+
 export function hasStudentDatabase(): boolean {
-  return Boolean(process.env.MATCH_DATABASE_URL || process.env.MATCH_DB_PATH) && !process.env.NEXT_PUBLIC_API_BASE_URL;
+  return Boolean(postgresUrl() || process.env.MATCH_DB_PATH) && !process.env.NEXT_PUBLIC_API_BASE_URL;
 }
 
 function connect(): Promise<Client> {
   initialization ??= (async () => {
     const { MATCH_DB_PATH } = process.env;
-    if (!MATCH_DB_PATH) throw new Error("Set MATCH_DATABASE_URL or MATCH_DB_PATH.");
+    if (!MATCH_DB_PATH) throw new Error("Set MATCH_DATABASE_URL, POSTGRES_URL, or MATCH_DB_PATH.");
     const client = createClient({ url: pathToFileURL(MATCH_DB_PATH).href });
     try {
       await client.execute("PRAGMA busy_timeout = 5000");
@@ -142,13 +146,13 @@ function statements(execute: (statement: { sql: string; args: DatabaseValue[] })
 export type MatchDatabase = ReturnType<typeof statements>;
 
 export function usesSupabase(): boolean {
-  return Boolean(process.env.MATCH_DATABASE_URL);
+  return Boolean(postgresUrl());
 }
 
 let pgPool: Pool | undefined;
 
 function postgres(): Pool {
-  pgPool ??= new Pool({ connectionString: process.env.MATCH_DATABASE_URL, max: 2, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000, allowExitOnIdle: true });
+  pgPool ??= new Pool({ connectionString: postgresUrl(), max: 2, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000, allowExitOnIdle: true });
   return pgPool;
 }
 
@@ -162,11 +166,11 @@ function postgresStatements(client: Pool | PoolClient): MatchDatabase {
 }
 
 export function getStudentDatabase(): MatchDatabase {
-  return process.env.MATCH_DATABASE_URL ? postgresStatements(postgres()) : statements(async (statement) => (await connect()).execute(statement));
+  return usesSupabase() ? postgresStatements(postgres()) : statements(async (statement) => (await connect()).execute(statement));
 }
 
 export async function writeTransaction<T>(callback: (db: MatchDatabase) => Promise<T>): Promise<T> {
-  if (process.env.MATCH_DATABASE_URL) {
+  if (usesSupabase()) {
     const client = await postgres().connect();
     try {
       await client.query("BEGIN");

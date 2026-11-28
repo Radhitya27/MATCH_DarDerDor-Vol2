@@ -25,8 +25,9 @@ optional local-only account mode still accepts a private SQLite file through
    direct browser access; Next.js authorizes the server-side operations.
 2. Import this GitHub repository into Vercel as a Next.js project. Set these
    **server-only** variables for Production:
-   - `MATCH_DATABASE_URL` — the Supabase transaction-pooler PostgreSQL URI
-     (port 6543, with SSL enabled).
+   - `POSTGRES_URL` — supplied by the Vercel Supabase integration. For a manual
+     connection or override, set `MATCH_DATABASE_URL` to the Supabase
+     transaction-pooler URI (port 6543, with SSL enabled).
    - `SUPABASE_URL` — the project's HTTPS API origin.
    - `SUPABASE_SERVICE_ROLE_KEY` — the project's server service-role credential
      for approved provisioning and password recovery.
@@ -35,7 +36,7 @@ optional local-only account mode still accepts a private SQLite file through
      sender for registration, resets, and reminders.
    - Optional `MATCH_APP_ORIGIN` — the canonical production HTTPS origin;
      otherwise Vercel supplies the production domain.
-3. Deploy from Vercel. Verify `/sign-in`, `/demo`, account registration from
+3. Deploy from Vercel. Verify `/sign-in`, `/demo`, `/api/health`, account registration from
    an inbox the team controls, and the cron run. The configured job runs
    daily at 08:00 Asia/Jakarta. It sends H-7/H-3/H-1 emails for saved
    applications that are still incomplete. The calendar and home show

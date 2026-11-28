@@ -1,0 +1,23 @@
+import { hasEmailAccounts } from "@/lib/server/email-accounts";
+import { getStudentDatabase, hasStudentDatabase, usesSupabase } from "@/lib/server/student-db";
+import { supabaseAuthConfigured } from "@/lib/server/supabase-auth";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  let database = false;
+  if (hasStudentDatabase()) {
+    try {
+      await getStudentDatabase().prepare("SELECT 1 FROM students LIMIT 1").get();
+      database = true;
+    } catch {
+      console.error("MATCH database health check failed.");
+    }
+  }
+
+  const authConfigured = database && (!usesSupabase() || supabaseAuthConfigured());
+  return Response.json(
+    { database, authConfigured, emailConfigured: authConfigured && hasEmailAccounts() },
+    { status: authConfigured ? 200 : 503, headers: { "Cache-Control": "no-store" } },
+  );
+}
