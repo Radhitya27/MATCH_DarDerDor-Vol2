@@ -7,7 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/Field";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { documentLabels, getTodayDate, gpaOptions } from "../student.data";
-import { formatDate, getOpportunityStatus, getEligibility } from "../student.logic";
+import { formatDate, getOpportunityStatus } from "../student.logic";
 import type { EligibilityResult, Opportunity, OpportunityStatus, RequirementResult } from "../student.types";
 import { useStudentPreview } from "../StudentPreviewProvider";
 import { EligibilityBadge } from "./EligibilityBadge";
@@ -17,11 +17,11 @@ import { SourceInformation } from "./SourceInformation";
 import styles from "../student.module.css";
 
 export function OpportunityDetails({ id }: Readonly<{ id: string }>): ReactElement {
-  const { state, opportunities, accountMode, saveProfile } = useStudentPreview();
+  const { state, opportunities, accountMode, saveProfile, evaluate } = useStudentPreview();
   const [saveError, setSaveError] = useState(false);
   const opportunity: Opportunity | undefined = opportunities.find((item: Opportunity): boolean => item.id === id);
   if (opportunity === undefined) throw new RangeError(`Unknown opportunity: ${id}`);
-  const eligibility: EligibilityResult = getEligibility(opportunity, state.profile);
+  const eligibility: EligibilityResult = evaluate(opportunity).eligibility;
   const status: OpportunityStatus = getOpportunityStatus(opportunity, getTodayDate());
 
   async function handleGpaUpdate(event: FormEvent<HTMLFormElement>): Promise<void> {

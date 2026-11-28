@@ -11,7 +11,7 @@ export default async function ContributorLayout({ children }: { children: ReactN
   await connection();
   const id = await currentStudentId();
   if (id === null) redirect("/contributor/sign-in");
-  if (!getContributor(id)) redirect("/home");
+  if (!await getContributor(id)) redirect("/home");
   return <div className={styles.shell}>
     <header className={styles.header}>
       <BrandLogo href="/contributor/workspace" />

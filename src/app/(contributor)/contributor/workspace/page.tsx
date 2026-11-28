@@ -11,18 +11,18 @@ import styles from "@/features/student/student.module.css";
 
 export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const id = await currentStudentId();
-  const role = id === null ? null : getContributor(id);
+  const role = id === null ? null : await getContributor(id);
   if (id === null || !role) redirect("/contributor/sign-in");
   const { q = "", status = "" } = await searchParams;
   const db = getStudentDatabase();
-  const rows = db.prepare("SELECT data, status FROM catalogue WHERE owner_id = ? OR ? = 1 ORDER BY rowid DESC").all(id, Number(role.admin));
+  const rows = await db.prepare("SELECT data, status FROM catalogue WHERE owner_id = ? OR ? = 1 ORDER BY id DESC").all(id, Number(role.admin));
   const entries = rows.map(({ data, status }) => ({ item: JSON.parse(String(data)) as Opportunity, status: String(status) }));
   if (role.admin === 1) {
     entries.push(...officialOpportunities.filter((item) => !entries.some((entry) => entry.item.id === item.id)).map((item) => ({ item, status: "published" })));
   }
   const visible = entries.filter((entry) => (!status || entry.status === status) && `${entry.item.title} ${entry.item.organizer}`.toLowerCase().includes(String(q).toLowerCase()));
-  const requests = role.admin === 1 ? db.prepare("SELECT email, organization, affiliation, proof, status FROM contributor_requests ORDER BY rowid DESC").all() : [];
-  const reports = role.admin === 1 ? db.prepare("SELECT * FROM requirement_reports WHERE resolved = 0 ORDER BY created_at DESC").all() : [];
+  const requests = role.admin === 1 ? await db.prepare("SELECT email, organization, affiliation, proof, status FROM contributor_requests ORDER BY email").all() : [];
+  const reports = role.admin === 1 ? await db.prepare("SELECT * FROM requirement_reports WHERE resolved = 0 ORDER BY created_at DESC").all() : [];
   return <>
     <div className={styles.pageHeading}><h1>Manage opportunities</h1><ButtonLink href="/contributor/workspace/edit" variant="primary">Add opportunity</ButtonLink></div>
     <form className={styles.discoveryFilters}>

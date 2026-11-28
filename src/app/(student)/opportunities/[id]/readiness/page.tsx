@@ -9,6 +9,6 @@ export const metadata: Metadata = { title: "Application readiness" };
 
 export default async function ReadinessPage({ params }: Readonly<{ params: Promise<{ id: string }> }>): Promise<ReactElement> {
   const { id } = await params;
-  if (!getWorkspaceOpportunities().some((item: Opportunity): boolean => item.id === id && item.listingType === "application")) notFound();
+  if (!(await getWorkspaceOpportunities()).some((item: Opportunity): boolean => item.id === id && item.listingType === "application")) notFound();
   return <ApplicationReadiness id={id} />;
 }

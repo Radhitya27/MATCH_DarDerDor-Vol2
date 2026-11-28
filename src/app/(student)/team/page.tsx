@@ -15,15 +15,15 @@ export const metadata: Metadata = { title: "Find teammates" };
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ listing?: string; q?: string }> }) {
   const student = await currentStudentId();
-  if (student === null || isContributor(student)) return <TeamView />;
+  if (student === null || await isContributor(student)) return <TeamView />;
   const filters = await searchParams;
   const query = typeof filters.q === "string" ? filters.q.trim().toLowerCase() : "";
-  const competitions = getPublishedOpportunities().filter((item) => item.category === "competition" && isOpenOpportunity(item, getTodayDate()));
+  const competitions = (await getPublishedOpportunities()).filter((item) => item.category === "competition" && isOpenOpportunity(item, getTodayDate()));
   const opportunity = competitions.find((item) => item.id === filters.listing) ?? competitions[0];
   const db = getStudentDatabase();
-  const profile = db.prepare("SELECT 1 FROM student_profiles WHERE student_id = ?").get(student);
-  const joined = opportunity && db.prepare("SELECT 1 FROM teammate_interests WHERE student_id = ? AND opportunity_id = ?").get(student, opportunity.id);
-  const peers = joined ? db.prepare(`
+  const profile = await db.prepare("SELECT 1 FROM student_profiles WHERE student_id = ?").get(student);
+  const joined = opportunity && await db.prepare("SELECT 1 FROM teammate_interests WHERE student_id = ? AND opportunity_id = ?").get(student, opportunity.id);
+  const peers = joined ? (await db.prepare(`
     SELECT i.student_id AS id, json_extract(p.profile_json, '$.fullName') AS name,
       json_extract(p.profile_json, '$.studyProgram') AS program,
       r.sender_id AS sender, r.status AS status,
@@ -34,7 +34,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       ON r.opportunity_id = i.opportunity_id
         AND ((r.sender_id = ? AND r.recipient_id = i.student_id) OR (r.recipient_id = ? AND r.sender_id = i.student_id))
     WHERE i.opportunity_id = ? AND i.student_id <> ? ORDER BY name
-  `).all(student, student, opportunity.id, student).filter((peer) => `${peer.name} ${peer.program}`.toLowerCase().includes(query)) : [];
+  `).all(student, student, opportunity.id, student)).filter((peer) => `${peer.name} ${peer.program}`.toLowerCase().includes(query)) : [];
   return <>
     <div className={styles.pageHeading}><h1>Find teammates</h1></div>
     {opportunity ? <section className={styles.surface}>

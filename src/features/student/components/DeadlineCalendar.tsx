@@ -11,7 +11,7 @@ import styles from "../student.module.css";
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 export function DeadlineCalendar() {
-  const { state, opportunities } = useStudentPreview();
+  const { state, opportunities, evaluate } = useStudentPreview();
   const today = getTodayDate();
   const [month, setMonth] = useState(today.slice(0, 7));
   const first = new Date(`${month}-01T00:00:00Z`);
@@ -19,7 +19,7 @@ export function DeadlineCalendar() {
   const title = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(first);
   const saved = opportunities.filter((item) => state.savedIds.includes(item.id)).toSorted((a, b) => a.deadline.localeCompare(b.deadline));
   const offsets = [state.reminders.sevenDays ? 7 : 0, state.reminders.threeDays ? 3 : 0, state.reminders.oneDay ? 1 : 0].filter(Boolean);
-  const reminders = saved.filter((item) => isOpenOpportunity(item, today)).flatMap((item) =>
+  const reminders = saved.filter((item) => isOpenOpportunity(item, today) && !evaluate(item).ready).flatMap((item) =>
     offsets.map((days) => ({ item, days, when: shiftDate(item.deadline, -days) })).filter(({ when }) => when >= today))
     .toSorted((a, b) => a.when.localeCompare(b.when));
 

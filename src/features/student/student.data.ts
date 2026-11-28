@@ -16,6 +16,13 @@ export const incomeOptions: readonly Readonly<{ value: IncomeRange; label: strin
   { value: "above-10m", label: "Above Rp10,000,000 / month" },
 ];
 export const documentLabels: Readonly<Record<string, string>> = {
+  enrollmentLetter: "Proof of active enrollment",
+  badjatexCase: "Badjatex case response and summary video",
+  biodata: "Personal biodata",
+  portrait: "Recent 3×4 color photo with ITB blazer",
+  departmentRecommendation: "Head of study program recommendation",
+  gemIncomeEvidence: "SKTM or approved evidence of parental income",
+  gemTranscript: "2024/2025 even-semester academic transcript",
   identityCard: "Kartu Tanda Penduduk (KTP)",
   semesterRegistration: "Kartu Studi Mahasiswa (KSM), semester 1 of 2026/2027",
   pipCard: "Kartu Penerima PIP",

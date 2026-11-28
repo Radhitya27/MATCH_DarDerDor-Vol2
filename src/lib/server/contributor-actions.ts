@@ -9,7 +9,7 @@ import { documentLabels, getTodayDate } from "@/features/student/student.data";
 import { officialOpportunities } from "@/features/student/official-opportunities";
 import type { OfficialRequirement, Opportunity } from "@/features/student/student.types";
 import { currentStudentId, getContributor } from "./account";
-import { getStudentDatabase, hasStudentDatabase } from "./student-db";
+import { getStudentDatabase, hasStudentDatabase, writeTransaction } from "./student-db";
 
 export async function submitContributorRequest(input: ContributorRequestInput): Promise<boolean> {
   if (!hasStudentDatabase() || !input || typeof input.email !== "string" || typeof input.organization !== "string"
@@ -21,18 +21,18 @@ export async function submitContributorRequest(input: ContributorRequestInput): 
     || input.proofUrl.length > 2048) return false;
   let proof: string;
   try { proof = validateProofUrl(input.proofUrl); } catch { return false; }
-  getStudentDatabase().prepare("INSERT INTO contributor_requests (email, organization, affiliation, proof) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
+  await getStudentDatabase().prepare("INSERT INTO contributor_requests (email, organization, affiliation, proof) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING")
     .run(email, organization, input.affiliation, proof);
   return true;
 }
 
 export async function decideContributorRequest(form: FormData): Promise<void> {
   const id = await currentStudentId();
-  if (id === null || getContributor(id)?.admin !== 1) return;
+  if (id === null || (await getContributor(id))?.admin !== 1) return;
   const email = form.get("email");
   const decision = form.get("decision");
   if (typeof email !== "string" || (decision !== "approved" && decision !== "rejected")) return;
-  getStudentDatabase().prepare("UPDATE contributor_requests SET status = ? WHERE email = ? AND status = 'pending'").run(decision, email);
+  await getStudentDatabase().prepare("UPDATE contributor_requests SET status = ? WHERE email = ? AND status = 'pending'").run(decision, email);
   revalidatePath("/contributor/workspace");
 }
 
@@ -44,7 +44,7 @@ function documentKey(label: string): string {
 
 export async function saveListing(form: FormData): Promise<string> {
   const owner = await currentStudentId();
-  const role = owner === null ? null : getContributor(owner);
+  const role = owner === null ? null : await getContributor(owner);
   if (owner === null || !role) return "Sign in as a contributor.";
   const read = (key: string) => String(form.get(key) ?? "").trim();
   const id = read("id") || randomUUID();
@@ -79,10 +79,37 @@ export async function saveListing(form: FormData): Promise<string> {
     if (!/^\d{4}$/.test(entryFrom) || !/^\d{4}$/.test(entryThrough) || from < 2000 || through < from || through > 2100) return "Enter a valid entry year range.";
     rules.unshift({ sourceText: `Entry year ${from}–${through}`, rule: { kind: "entry-year", from, through } });
   }
+  const semesterFrom = read("semesterFrom"), semesterThrough = read("semesterThrough");
+  if (semesterFrom || semesterThrough) {
+    const from = Number(semesterFrom), through = Number(semesterThrough);
+    if (!Number.isInteger(from) || !Number.isInteger(through) || from < 1 || through < from || through > 14) return "Enter a valid semester range.";
+    rules.push({ sourceText: `Semester ${from}–${through}`, rule: { kind: "semester", from, through } });
+  }
+  const exactSemesters = read("exactSemesters");
+  if (exactSemesters) {
+    const values = [...new Set(exactSemesters.split(",").map((value) => Number(value.trim())))];
+    if (values.some((value) => !Number.isInteger(value) || value < 1 || value > 14)) return "Enter valid individual semesters.";
+    rules.push({ sourceText: `Accepted semesters: ${values.join(", ")}`, rule: { kind: "semester-list", values } });
+  }
+  for (const kind of ["faculty", "study-program"] as const) {
+    const values = [...new Set(read(kind).split(",").map((item) => item.trim()).filter(Boolean))];
+    if (values.some((item) => item.length > 100) || values.length > 30) return "Enter up to 30 short names per accepted list.";
+    if (values.length) rules.push({ sourceText: `Accepted ${kind === "faculty" ? "faculties" : "study programs"}: ${values.join(", ")}`, rule: { kind, values } });
+  }
+  const enrollment = read("enrollment"), income = read("income");
+  if (enrollment) {
+    if (enrollment !== "active" && enrollment !== "inactive") return "Select a valid enrollment status.";
+    rules.push({ sourceText: `Enrollment status: ${enrollment}`, rule: { kind: "enrollment", value: enrollment } });
+  }
+  if (income) {
+    const maximum = Number(income);
+    if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > 1_000_000_000) return "Enter a valid monthly income limit.";
+    rules.push({ sourceText: `Monthly household income below Rp${new Intl.NumberFormat("id-ID").format(maximum)}`, rule: { kind: "income-below", maximum } });
+  }
   if (!rules.length && intent === "pending") return "Enter at least one eligibility requirement before verification.";
   const db = getStudentDatabase();
   const seed = officialOpportunities.find((item) => item.id === id);
-  const existing = db.prepare("SELECT owner_id, data FROM catalogue WHERE id = ?").get(id);
+  const existing = await db.prepare("SELECT owner_id, data FROM catalogue WHERE id = ?").get(id);
   if ((seed && role.admin !== 1) || (existing && existing.owner_id !== owner && role.admin !== 1)) return "You do not have access to this opportunity.";
   const previous = existing ? JSON.parse(String(existing.data)) as Opportunity : seed;
   const posterUpload = form.get("poster");
@@ -105,40 +132,37 @@ export async function saveListing(form: FormData): Promise<string> {
     poster: image ? `/media/poster/${image.id}` : previous?.poster ??
       (category === "competition" ? "/images/sample-competition.svg" : "/images/sample-scholarship.svg"),
   };
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const result = db.prepare(`
+  const error = await writeTransaction(async (db) => {
+    const result = await db.prepare(`
       INSERT INTO catalogue (id, owner_id, data, status, published_data) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET data = excluded.data, status = excluded.status
       WHERE catalogue.owner_id = excluded.owner_id OR ? = 1
     `).run(id, owner, JSON.stringify(listing), intent, seed ? JSON.stringify(seed) : null, role.admin === 1 ? 1 : 0);
     if (!result.changes) {
-      db.exec("COMMIT");
       return "You do not have access to this opportunity.";
     }
-    if (image) db.prepare("INSERT INTO listing_posters VALUES (?, ?, ?)").run(image.id, image.type, image.bytes);
+    if (image) await db.prepare("INSERT INTO listing_posters VALUES (?, ?, ?)").run(image.id, image.type, image.bytes);
     if (previous?.poster.startsWith("/media/poster/")) {
-      db.prepare(`
+      await db.prepare(`
         DELETE FROM listing_posters WHERE id = ? AND NOT EXISTS (
           SELECT 1 FROM catalogue WHERE json_extract(data, '$.poster') = ?
             OR json_extract(published_data, '$.poster') = ?
         )
       `).run(previous.poster.split("/").at(-1) ?? "", previous.poster, previous.poster);
     }
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+
+    return null;
+  });
+  if (error) return error;
   redirect("/contributor/workspace");
 }
 
 export async function publishListing(form: FormData): Promise<void> {
   const owner = await currentStudentId();
-  if (owner === null || !getContributor(owner)) return;
+  if (owner === null || !await getContributor(owner)) return;
   const id = form.get("id");
   if (typeof id !== "string" || ["source", "poster", "documents"].some((name) => form.get(name) !== "on")) return;
-  getStudentDatabase().prepare(`
+  await getStudentDatabase().prepare(`
     UPDATE catalogue SET status = 'published',
       published_data = json_set(data, '$.lastConfirmedAt', ?)
     WHERE id = ? AND status = 'pending' AND json_extract(data, '$.sourceUrl') IS NOT NULL
@@ -150,11 +174,11 @@ export async function publishListing(form: FormData): Promise<void> {
 
 export async function resolveRequirementReport(form: FormData): Promise<void> {
   const viewer = await currentStudentId();
-  if (viewer === null || getContributor(viewer)?.admin !== 1) return;
+  if (viewer === null || (await getContributor(viewer))?.admin !== 1) return;
   const opportunity = form.get("opportunity");
   const student = Number(form.get("student"));
   if (typeof opportunity !== "string" || !Number.isSafeInteger(student)) return;
-  getStudentDatabase().prepare("UPDATE requirement_reports SET resolved = 1 WHERE student_id = ? AND opportunity_id = ?")
+  await getStudentDatabase().prepare("UPDATE requirement_reports SET resolved = 1 WHERE student_id = ? AND opportunity_id = ?")
     .run(student, opportunity);
   revalidatePath("/contributor/workspace");
 }

@@ -8,6 +8,7 @@ export type StudentProfile = Readonly<{
   faculty: string;
   entryYear: number;
   semester: number;
+  enrollmentStatus?: "" | "active" | "inactive";
   gpaRange: GpaRange;
   incomeRange: IncomeRange;
 }>;
@@ -27,7 +28,13 @@ export type StudentPreviewState = Readonly<{
 export type OpportunityStatus = "open" | "closed" | "results";
 export type OfficialRequirement = Readonly<{
   sourceText: string;
-  rule: { kind: "gpa"; minimum: number } | { kind: "entry-year"; from: number; through: number } | { kind: "manual" };
+  rule: { kind: "gpa"; minimum: number } | { kind: "entry-year"; from: number; through: number } |
+    { kind: "semester"; from: number; through: number } |
+    { kind: "semester-list"; values: readonly number[] } |
+    { kind: "faculty" | "study-program"; values: readonly string[] } |
+    { kind: "enrollment"; value: "active" | "inactive" } |
+    { kind: "income-below"; maximum: number } |
+    { kind: "manual" };
 }>;
 export type Opportunity = Readonly<{
   id: string;

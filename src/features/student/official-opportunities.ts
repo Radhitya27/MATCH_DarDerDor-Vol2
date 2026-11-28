@@ -1,6 +1,44 @@
 import type { Opportunity } from "./student.types";
 
+export const proposalScholarships: readonly Opportunity[] = [
+  {
+    id: "badjatex-2024", title: "Beasiswa Badjatex 2024", organizer: "PT Bandung Djaja Textile · ITB",
+    category: "scholarship", deadline: "2024-04-30", listingType: "application", sourceUrl: "https://kemahasiswaan.itb.ac.id/index.php/announcement/2231",
+    lastConfirmedAt: "2026-11-28", description: "Archived scholarship for ITB undergraduates in the Craft study program.",
+    poster: "/images/sample-scholarship.svg", teamRequirement: null,
+    documents: ["enrollmentLetter", "signedTranscript", "motivationLetter", "noOtherScholarship", "badjatexCase"],
+    officialRequirements: [
+      { sourceText: "Mahasiswa S1 ITB program studi Kriya", rule: { kind: "study-program", values: ["Kriya", "Craft"] } },
+      { sourceText: "Mahasiswa aktif", rule: { kind: "enrollment", value: "active" } },
+      { sourceText: "Semester 3 atau 5", rule: { kind: "semester-list", values: [3, 5] } },
+      { sourceText: "Sedang tidak menerima beasiswa lain", rule: { kind: "manual" } },
+      { sourceText: "Minimal IPK 2.50", rule: { kind: "gpa", minimum: 2.5 } },
+    ],
+  },
+  {
+    id: "gem-undergraduate-2025", title: "GEM-ITB Undergraduate Scholarship 2025", organizer: "GEM · ITB",
+    category: "scholarship", deadline: "2025-10-24", listingType: "application", sourceUrl: "https://kemahasiswaan.itb.ac.id/index.php/announcement/2605",
+    lastConfirmedAt: "2026-11-28", description: "Archived undergraduate financial-need category published by ITB Student Affairs.",
+    poster: "/images/sample-scholarship.svg", teamRequirement: null,
+    documents: ["biodata", "portrait", "identityCard", "studentCard", "motivationLetter", "scholarshipForm", "noOtherScholarship", "departmentRecommendation", "gemIncomeEvidence", "gemTranscript"],
+    officialRequirements: [
+      { sourceText: "Warga Negara Indonesia (WNI)", rule: { kind: "manual" } },
+      { sourceText: "Minimal IPK 2.80", rule: { kind: "gpa", minimum: 2.8 } },
+      { sourceText: "Mahasiswa aktif", rule: { kind: "enrollment", value: "active" } },
+      { sourceText: "Semester 7", rule: { kind: "semester", from: 7, through: 7 } },
+      { sourceText: "Angkatan 2022", rule: { kind: "entry-year", from: 2022, through: 2022 } },
+      { sourceText: "Sedang tidak menerima beasiswa lain", rule: { kind: "manual" } },
+      { sourceText: "Program studi sesuai daftar resmi GEM", rule: { kind: "study-program", values: [
+        "Teknik Metalurgi", "Teknik Pertambangan", "Teknik Perminyakan", "Fisika", "Kimia", "Matematika", "Teknik Material", "Teknik Mesin",
+        "Teknik Lingkungan", "Rekayasa Infrastruktur Lingkungan", "Teknik Fisika", "Teknik Kimia", "Teknik Industri",
+        "Manajemen Rekayasa Industri", "Teknik Geologi", "Teknik Elektro",
+      ] } },
+    ],
+  },
+];
+
 export const officialOpportunities: readonly Opportunity[] = [
+  ...proposalScholarships,
   {
     id: "bantuan-ukt-2026",
     title: "Bantuan UKT 2026/2027",

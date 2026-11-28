@@ -14,5 +14,5 @@ export async function requestAccountEmail(email: string, purpose: "register" | "
 }
 
 export async function completeAccountEmail(token: string, password: string, purpose: "register" | "reset"): Promise<boolean> {
-  return (purpose === "register" || purpose === "reset") && applyEmailAccountLink(token, password, purpose);
+  return (purpose === "register" || purpose === "reset") && await applyEmailAccountLink(token, password, purpose);
 }

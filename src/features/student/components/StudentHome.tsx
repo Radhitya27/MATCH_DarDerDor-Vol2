@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactElement } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { getTodayDate } from "../student.data";
-import { formatDate, getDaysUntil, getEligibility, isOpenOpportunity, isReadyToSubmit } from "../student.logic";
+import { formatDate, getDaysUntil, isOpenOpportunity } from "../student.logic";
 import type { Opportunity } from "../student.types";
 import { useStudentPreview } from "../StudentPreviewProvider";
 import { ChecklistProgress } from "./DocumentChecklist";
@@ -18,16 +18,23 @@ function getGreeting(): string {
 }
 
 export function StudentHome(): ReactElement {
-  const { state, opportunities } = useStudentPreview();
+  const { state, opportunities, evaluate } = useStudentPreview();
   const today: string = getTodayDate();
   const saved: readonly Opportunity[] = opportunities.filter((item: Opportunity): boolean => state.savedIds.includes(item.id));
   const upcoming: readonly Opportunity[] = saved.filter((item: Opportunity): boolean => isOpenOpportunity(item, today)).toSorted((a: Opportunity, b: Opportunity): number => a.deadline.localeCompare(b.deadline));
-  const readyCount: number = upcoming.filter((item: Opportunity): boolean => isReadyToSubmit(item, state, today)).length;
+  const readyCount: number = upcoming.filter((item: Opportunity): boolean => evaluate(item).ready).length;
   const nearCount: number = upcoming.filter((item: Opportunity): boolean => getDaysUntil(item.deadline, today) <= 14).length;
-  const recommended: readonly Opportunity[] = opportunities.filter((item: Opportunity): boolean => isOpenOpportunity(item, today) && getEligibility(item, state.profile).status !== "not-eligible").toSorted((a: Opportunity, b: Opportunity): number => a.deadline.localeCompare(b.deadline)).slice(0, 2);
+  const recommended: readonly Opportunity[] = opportunities.filter((item: Opportunity): boolean => isOpenOpportunity(item, today) && evaluate(item).eligibility.status !== "not-eligible").toSorted((a: Opportunity, b: Opportunity): number => a.deadline.localeCompare(b.deadline)).slice(0, 2);
+  const reminderDays = [state.reminders.sevenDays ? 7 : 0, state.reminders.threeDays ? 3 : 0, state.reminders.oneDay ? 1 : 0].filter(Boolean);
+  const dueReminders = upcoming.filter((item) => !evaluate(item).ready && reminderDays.includes(getDaysUntil(item.deadline, today)));
   const next: Opportunity | undefined = upcoming[0];
   return <>
     <div className={styles.pageHeading}><div><p className={styles.eyebrow}>Your campus, your possibilities</p><h1>{getGreeting()}, {state.profile.fullName}</h1><p>A little preparation today. More possibilities tomorrow.</p></div></div>
+    {dueReminders.length > 0 && <section className={styles.surface} aria-label="Today’s reminders">
+      <h2>Today’s reminders</h2><ul>{dueReminders.map((item) => <li key={item.id}>
+        <Link href={`/opportunities/${item.id}/checklist`}>{item.title}</Link> · H-{getDaysUntil(item.deadline, today)}
+      </li>)}</ul>
+    </section>}
     <div className={styles.metrics}>
       <Link href="/board" className={styles.metric}><span className={styles.metricIcon}><Bookmark size={20} aria-hidden="true" /></span><span>Saved opportunities<strong>{saved.length}</strong></span><span className={styles.metricNote}>Your personal shortlist</span></Link>
       <Link href="/deadlines" className={styles.metric}><span className={styles.metricIcon}><CalendarDays size={20} aria-hidden="true" /></span><span>Upcoming deadlines<strong>{nearCount}</strong></span><span className={styles.metricNote}>In the next 14 days</span></Link>

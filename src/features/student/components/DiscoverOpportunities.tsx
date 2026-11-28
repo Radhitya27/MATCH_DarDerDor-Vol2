@@ -6,14 +6,14 @@ import type { ChangeEvent, ReactElement } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, SelectField } from "@/components/ui/Field";
 import { getTodayDate } from "../student.data";
-import { getOpportunityStatus, getEligibility } from "../student.logic";
+import { getOpportunityStatus } from "../student.logic";
 import type { EligibilityStatus, Opportunity, OpportunityStatus } from "../student.types";
 import { useStudentPreview } from "../StudentPreviewProvider";
 import { OpportunityCard } from "./OpportunityCard";
 import styles from "../student.module.css";
 
 export function DiscoverOpportunities(): ReactElement {
-  const { state, opportunities, accountMode } = useStudentPreview();
+  const { state, opportunities, accountMode, evaluate } = useStudentPreview();
   const [query, setQuery] = useState<string>("");
   const [category, setCategory] = useState<string>("all");
   const [status, setStatus] = useState<string>(accountMode ? "all" : "open");
@@ -22,7 +22,7 @@ export function DiscoverOpportunities(): ReactElement {
   const normalizedQuery: string = query.trim().toLowerCase();
   const visible: readonly Opportunity[] = opportunities.filter((item: Opportunity): boolean => {
     const itemStatus: OpportunityStatus = getOpportunityStatus(item, today);
-    const itemEligibility: EligibilityStatus = getEligibility(item, state.profile).status;
+    const itemEligibility: EligibilityStatus = evaluate(item).eligibility.status;
     return (category === "all" || item.category === category) && (status === "all" || itemStatus === status)
       && (eligibility === "all" || (itemStatus !== "results" && itemEligibility === eligibility))
       && `${item.title} ${item.organizer}`.toLowerCase().includes(normalizedQuery);

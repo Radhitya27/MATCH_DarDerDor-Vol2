@@ -7,7 +7,7 @@ import type { ChangeEvent, ReactElement } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/Field";
 import { getTodayDate } from "../student.data";
-import { findDeadlineClashes, formatDate, getEligibility, isOpenOpportunity } from "../student.logic";
+import { findDeadlineClashes, formatDate, isOpenOpportunity } from "../student.logic";
 import type { DeadlineClash, Opportunity } from "../student.types";
 import { useStudentPreview } from "../StudentPreviewProvider";
 import { ChecklistProgress } from "./DocumentChecklist";
@@ -16,17 +16,17 @@ import { RemoveOpportunityButton } from "./RemoveOpportunityButton";
 import styles from "../student.module.css";
 
 export function BoardList({ opportunities }: Readonly<{ opportunities: readonly Opportunity[] }>): ReactElement {
-  const { state } = useStudentPreview();
+  const { state, evaluate } = useStudentPreview();
   return <div className={styles.boardList}>{opportunities.map((item: Opportunity): ReactElement => <article className={styles.boardRow} key={item.id}>
     <div><h2>{item.title}</h2><p className={styles.organizer}>{item.organizer}</p><p className={styles.dateLine}>{formatDate(item.deadline)}</p><span className={`${styles.badge} ${isOpenOpportunity(item, getTodayDate()) ? styles.open : styles.closed}`}>{isOpenOpportunity(item, getTodayDate()) ? "Open" : "Closed"}</span></div>
-    <div><span className={styles.boardLabel}>Eligibility</span><EligibilityBadge status={getEligibility(item, state.profile).status} /></div>
+    <div><span className={styles.boardLabel}>Eligibility</span><EligibilityBadge status={evaluate(item).eligibility.status} /></div>
     <div><ChecklistProgress opportunity={item} readyDocumentIds={state.readyDocumentIds} /></div>
     <div className={styles.boardActions}>{isOpenOpportunity(item, getTodayDate()) ? <><ButtonLink href={`/opportunities/${item.id}/checklist`} variant="primary">Open checklist</ButtonLink><Link className={styles.textLink} href={`/opportunities/${item.id}/readiness`}>View readiness</Link></> : <ButtonLink href={`/opportunities/${item.id}`} variant="secondary">View details</ButtonLink>}<RemoveOpportunityButton opportunity={item} /></div>
   </article>)}</div>;
 }
 
 export function PersonalBoard(): ReactElement {
-  const { state, opportunities } = useStudentPreview();
+  const { state, opportunities, evaluate } = useStudentPreview();
   const [group, setGroup] = useState<"active" | "closed">("active");
   const [category, setCategory] = useState<string>("all");
   const today: string = getTodayDate();

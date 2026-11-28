@@ -6,6 +6,6 @@ import { OpportunityDetails } from "@/features/student/components/OpportunityDet
 
 export default async function OpportunityPage({ params }: Readonly<{ params: Promise<{ id: string }> }>): Promise<ReactElement> {
   const { id } = await params;
-  if (!getWorkspaceOpportunities().some((item: Opportunity): boolean => item.id === id)) notFound();
+  if (!(await getWorkspaceOpportunities()).some((item: Opportunity): boolean => item.id === id)) notFound();
   return <OpportunityDetails id={id} />;
 }

@@ -48,6 +48,7 @@ export function SignInForm({ accountMode, contributor = false, emailAccounts = f
         {!emailAccounts && <p>Use the account provided by the MATCH team.</p>}
         {emailAccounts && !contributor && <ButtonLink href="/sign-up" variant="secondary">Create student account</ButtonLink>}
         {!contributor && <ButtonLink href="/contributor/sign-in" variant="secondary">Contributor sign in</ButtonLink>}
+        {!contributor && <Link className={styles.subtleLink} href="/demo">Returning student demo</Link>}
         <Link className={styles.textLink} href="/contributor/request-access">Request contributor access</Link>
       </> : <>
       <div className={styles.alternativeActions}>

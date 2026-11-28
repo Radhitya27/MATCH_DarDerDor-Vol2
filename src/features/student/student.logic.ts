@@ -1,4 +1,4 @@
-import { gpaOptions, incomeOptions } from "./student.data";
+import { gpaOptions, incomeOptions } from "./student.data.ts";
 import type { DeadlineClash, DocumentProgress, EligibilityResult, GpaRange, Opportunity, OpportunityStatus, ReadinessResult, RequirementResult, StudentPreviewState, StudentProfile } from "./student.types";
 
 const gpaBounds: Readonly<Record<Exclude<GpaRange, "">, readonly [number, number]>> = {
@@ -34,14 +34,33 @@ export function getEligibility(opportunity: Opportunity, profile: StudentProfile
     for (const { sourceText, rule } of opportunity.officialRequirements) {
       if (rule.kind === "gpa") {
         requirements.push(evaluateGpa(profile, rule.minimum, sourceText));
-      } else if (rule.kind === "entry-year") {
-        const known = profile.entryYear > 0;
-        const met = profile.entryYear >= rule.from && profile.entryYear <= rule.through;
+      } else if (rule.kind === "entry-year" || rule.kind === "semester") {
+        const field = rule.kind === "entry-year" ? "entry year" : "semester";
+        const value = rule.kind === "entry-year" ? profile.entryYear : profile.semester;
+        const known = value > 0;
+        const met = value >= rule.from && value <= rule.through;
         requirements.push({
-          label: sourceText, profileValue: known ? String(profile.entryYear) : "Not provided",
+          label: sourceText, profileValue: known ? String(value) : "Not provided",
           status: known ? met ? "met" : "not-met" : "unknown",
-          explanation: known ? met ? "Your entry year is in the accepted range." : "Your entry year is outside the accepted range." : "Add your entry year in your profile.",
+          explanation: known ? met ? `Your ${field} is in the accepted range.` : `Your ${field} is outside the accepted range.` : `Add your ${field} to your profile.`,
         });
+      } else if (rule.kind === "semester-list") {
+        const known = profile.semester > 0;
+        const met = rule.values.includes(profile.semester);
+        requirements.push({ label: sourceText, profileValue: known ? String(profile.semester) : "Not provided",
+          status: known ? met ? "met" : "not-met" : "unknown", explanation: known ? met ? "Your semester is accepted." : "Your semester is outside the accepted list." : "Add your semester in your profile." });
+      } else if (rule.kind === "faculty" || rule.kind === "study-program" || rule.kind === "enrollment") {
+        const value = rule.kind === "faculty" ? profile.faculty : rule.kind === "study-program" ? profile.studyProgram : profile.enrollmentStatus ?? "";
+        const accepted = rule.kind === "enrollment" ? [rule.value] : rule.values;
+        const met = accepted.some((item) => item.trim().toLowerCase() === value.trim().toLowerCase());
+        requirements.push({ label: sourceText, profileValue: value || "Not provided", status: value ? met ? "met" : "not-met" : "unknown",
+          explanation: value ? met ? "Your profile matches this requirement." : "Your profile is outside the allowed values." : "Complete this field in your profile." });
+      } else if (rule.kind === "income-below") {
+        const brackets = { "below-3m": [0, 2_999_999], "3m-5m": [3_000_000, 4_999_999], "5m-10m": [5_000_000, 10_000_000], "above-10m": [10_000_001, Infinity] } as const;
+        const band = profile.incomeRange ? brackets[profile.incomeRange] : undefined;
+        const status = !band ? "unknown" : band[1] < rule.maximum ? "met" : band[0] >= rule.maximum ? "not-met" : "unknown";
+        requirements.push({ label: sourceText, profileValue: incomeOptions.find(({ value }) => value === profile.incomeRange)?.label ?? "Not provided",
+          status, explanation: status === "unknown" ? "The optional income bracket does not establish the result." : status === "met" ? "Your bracket is below the limit." : "Your bracket is at or above the limit." });
       } else {
         requirements.push({ label: sourceText, profileValue: "Manual review", status: "unknown", explanation: "Check this requirement in the official announcement." });
       }
@@ -129,6 +148,7 @@ export function isStudentProfile(value: unknown): value is StudentProfile {
     && typeof value.studyProgram === "string" && value.studyProgram.trim().length > 0 && typeof value.faculty === "string" && value.faculty.trim().length > 0
     && typeof value.entryYear === "number" && Number.isInteger(value.entryYear) && value.entryYear >= 2000 && value.entryYear <= 2100
     && typeof value.semester === "number" && Number.isInteger(value.semester) && value.semester >= 1 && value.semester <= 14
+    && (value.enrollmentStatus === undefined || ["", "active", "inactive"].includes(String(value.enrollmentStatus)))
     && gpaOptions.some((option): boolean => option.value === value.gpaRange) && incomeOptions.some((option): boolean => option.value === value.incomeRange);
 }
 

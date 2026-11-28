@@ -1,13 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { editStudentPlanning, migrateStudentPlanning, persistStudentProfile } from "@/lib/server/student-actions";
 import { createInitialPreview, createSampleOpportunities, getTodayDate } from "./student.data";
 import { applyPlanningEdit, planningFields } from "./planning";
 import type { Note, PlanningEdit } from "./planning";
-import { isStudentProfile, parsePreviewState } from "./student.logic";
-import type { Opportunity, ReminderPreferences, StudentPreviewState, StudentProfile } from "./student.types";
+import { getApplicationReadiness, isStudentProfile, parsePreviewState } from "./student.logic";
+import type { Opportunity, ReadinessResult, ReminderPreferences, StudentPreviewState, StudentProfile } from "./student.types";
 import styles from "./student.module.css";
 
 type StudentPreview = Readonly<{
@@ -17,6 +18,7 @@ type StudentPreview = Readonly<{
   saveProfile: (profile: StudentProfile) => Promise<void>;
   saveReminders: (reminders: ReminderPreferences, clashDays: number) => Promise<boolean>;
   pending: boolean;
+  evaluate: (opportunity: Opportunity) => ReadinessResult;
   saveOpportunity: (id: string) => void;
   removeOpportunity: (id: string) => void;
   saveTeamSize: (id: string, count: number) => void;
@@ -26,11 +28,12 @@ type StudentPreview = Readonly<{
   clearPreview: () => void;
 }>;
 type PreviewLoadState = Readonly<{ status: "loading" }> | Readonly<{ status: "ready"; data: StudentPreviewState }> | Readonly<{ status: "error"; message: string }>;
-type AccountWorkspace = Readonly<{ legacyStorageKey: string; initial: StudentPreviewState; opportunities: readonly Opportunity[] }>;
+type AccountWorkspace = Readonly<{ legacyStorageKey: string; initial: StudentPreviewState; opportunities: readonly Opportunity[]; evaluations: Readonly<Record<string, ReadinessResult>> }>;
 const previewKey: string = "match.student-preview.v1";
 const StudentPreviewContext = createContext<StudentPreview | null>(null);
 
 export function StudentPreviewProvider({ children, account }: Readonly<{ children: ReactNode; account: AccountWorkspace | null }>): ReactElement {
+  const router = useRouter();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [loadState, setLoadState] = useState<PreviewLoadState>(account ? { status: "ready", data: account.initial } : { status: "loading" });
@@ -94,6 +97,7 @@ export function StudentPreviewProvider({ children, account }: Readonly<{ childre
         throw failure;
       }
       setLoadState((current) => current.status === "ready" ? { status: "ready", data: { ...current.data, profile } } : current);
+      router.refresh();
     } else {
       commit({ ...state, profile });
     }
@@ -108,6 +112,7 @@ export function StudentPreviewProvider({ children, account }: Readonly<{ childre
       if (!result) throw new Error("The change is unavailable. Refresh the page and try again.");
       if (account) {
         setLoadState((current) => current.status === "ready" ? { status: "ready", data: { ...current.data, ...result } } : current);
+        if (edit.kind === "team" || edit.kind === "document") router.refresh();
       } else commit({ ...state, ...result });
       return true;
     } catch (error) {
@@ -121,6 +126,7 @@ export function StudentPreviewProvider({ children, account }: Readonly<{ childre
   }
 
   return <StudentPreviewContext.Provider value={{
+    evaluate: (opportunity) => account?.evaluations[opportunity.id] ?? getApplicationReadiness(opportunity, state, getTodayDate()),
     state, opportunities, accountMode: account !== null, pending, saveProfile, clearPreview,
     saveReminders: (reminders, clashDays) => edit({ kind: "preferences", reminders, clashDays }),
     saveOpportunity: (id) => { void edit({ kind: "save", id }); },

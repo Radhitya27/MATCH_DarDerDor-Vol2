@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { getTodayDate } from "../student.data";
-import { isOpenOpportunity, isReadyToSubmit } from "../student.logic";
+import { isOpenOpportunity } from "../student.logic";
 import type { Opportunity } from "../student.types";
 import { useStudentPreview } from "../StudentPreviewProvider";
 import { BoardList } from "./PersonalBoard";
@@ -14,8 +14,8 @@ import { OpportunityCard } from "./OpportunityCard";
 import styles from "../student.module.css";
 
 export function ReadyToSubmit(): ReactElement {
-  const { state, opportunities } = useStudentPreview();
-  const ready: readonly Opportunity[] = opportunities.filter((item: Opportunity): boolean => state.savedIds.includes(item.id) && isOpenOpportunity(item, getTodayDate()) && isReadyToSubmit(item, state, getTodayDate()));
+  const { state, opportunities, evaluate } = useStudentPreview();
+  const ready: readonly Opportunity[] = opportunities.filter((item: Opportunity): boolean => state.savedIds.includes(item.id) && isOpenOpportunity(item, getTodayDate()) && evaluate(item).ready);
   return <><div className={styles.pageHeading}><div><p className={styles.eyebrow}>Your preparation is paying off</p><h1>Ready to submit</h1><p>Saved, open opportunities where your profile meets every requirement and all documents and any team requirements are ready. Submit applications through the official organizer.</p></div><Link href="/board" className={styles.textLink}>Back to My Board</Link></div>{ready.length > 0 ? <BoardList opportunities={ready} /> : <div className={styles.emptyState}><CheckCircle2 size={32} aria-hidden="true" /><h2>A few more boxes to tick</h2><p>Meet the eligibility requirements and finish a saved opportunity's document checklist to see it here.</p><ButtonLink href="/board" variant="primary">Open my board</ButtonLink></div>}</>;
 }
 
@@ -60,7 +60,7 @@ export function NotesView(): ReactElement {
 }
 
 export function TeamView(): ReactElement {
-  const { state, opportunities } = useStudentPreview();
+  const { state, opportunities, evaluate } = useStudentPreview();
   const competitions: readonly Opportunity[] = opportunities.filter((item: Opportunity): boolean => item.category === "competition" && state.savedIds.includes(item.id) && isOpenOpportunity(item, getTodayDate()));
   return <><div className={styles.pageHeading}><div><p className={styles.eyebrow}>Good things happen together</p><h1>Team planning</h1><p>Your saved competitions, ready for a conversation with potential teammates.</p></div><Link href="/notes" className={styles.textLink}>Open my notes</Link></div><div className={styles.surface}><div className={styles.settingsHeading}><span className={styles.metricIcon}><Users size={22} aria-hidden="true" /></span><div><h2>Plan before you team up</h2><p>Keep teammate ideas and questions in My Notes. This preview does not create teams or contact other students.</p></div></div></div><div className={styles.discoveryGrid}>{competitions.map((item: Opportunity): ReactElement => <OpportunityCard key={item.id} opportunity={item} />)}</div>{competitions.length === 0 && <div className={styles.emptyState}><h2>No saved competitions yet</h2><ButtonLink href="/opportunities" variant="primary">Discover competitions</ButtonLink></div>}</>;
 }

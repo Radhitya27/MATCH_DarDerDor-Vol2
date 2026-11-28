@@ -1,22 +1,12 @@
+import { supabaseAdmin, verifySupabasePassword } from "./supabase-auth.ts";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
+import { Pool } from "pg";
+import type { PoolClient } from "pg";
+import { pathToFileURL } from "node:url";
+import { createClient } from "@libsql/client";
+import type { Client, ResultSet, Transaction } from "@libsql/client";
 
-let database: DatabaseSync | undefined;
-export const sessionDuration = 60 * 60 * 24 * 7;
-export const sessionCookie = "match_student_session";
-
-export function hasStudentDatabase(): boolean {
-  return Boolean(process.env.MATCH_DB_PATH) && !process.env.NEXT_PUBLIC_API_BASE_URL;
-}
-
-export function getStudentDatabase(): DatabaseSync {
-  if (database) return database;
-  const path = process.env.MATCH_DB_PATH;
-  if (!path) throw new Error("MATCH_DB_PATH is required.");
-  const db = new DatabaseSync(path);
-  db.exec(`
-    PRAGMA busy_timeout = 5000;
-    PRAGMA journal_mode = WAL;
+const schema = `
     CREATE TABLE IF NOT EXISTS students (
       id INTEGER PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
@@ -97,29 +87,140 @@ export function getStudentDatabase(): DatabaseSync {
       student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
       expires_at INTEGER NOT NULL
     ) STRICT;
-  `);
-  database = db;
-  return db;
+`;
+
+let initialization: Promise<Client> | undefined;
+export const sessionDuration = 60 * 60 * 24 * 7;
+export const sessionCookie = "match_student_session";
+
+export function hasStudentDatabase(): boolean {
+  return Boolean(process.env.MATCH_DATABASE_URL || process.env.MATCH_DB_PATH) && !process.env.NEXT_PUBLIC_API_BASE_URL;
+}
+
+function connect(): Promise<Client> {
+  initialization ??= (async () => {
+    const { MATCH_DB_PATH } = process.env;
+    if (!MATCH_DB_PATH) throw new Error("Set MATCH_DATABASE_URL or MATCH_DB_PATH.");
+    const client = createClient({ url: pathToFileURL(MATCH_DB_PATH).href });
+    try {
+      await client.execute("PRAGMA busy_timeout = 5000");
+      await client.executeMultiple(schema);
+      return client;
+    } catch (error) {
+      client.close();
+      throw error;
+    }
+  })().catch((error) => {
+    initialization = undefined;
+    throw error;
+  });
+  return initialization;
+}
+
+type DatabaseValue = Exclude<import("@libsql/client").InValue, undefined>;
+type DatabaseResult = Pick<ResultSet, "rows" | "rowsAffected">;
+
+function statements(execute: (statement: { sql: string; args: DatabaseValue[] }) => Promise<DatabaseResult>) {
+  return {
+    prepare(sql: string) {
+      return {
+        async get(...args: DatabaseValue[]) {
+          return (await execute({ sql, args })).rows[0];
+        },
+        async all(...args: DatabaseValue[]) {
+          return (await execute({ sql, args })).rows;
+        },
+        async run(...args: DatabaseValue[]) {
+          const result = await execute({ sql, args });
+          return { changes: result.rowsAffected };
+        },
+      };
+    },
+  };
+}
+
+export type MatchDatabase = ReturnType<typeof statements>;
+
+export function usesSupabase(): boolean {
+  return Boolean(process.env.MATCH_DATABASE_URL);
+}
+
+let pgPool: Pool | undefined;
+
+function postgres(): Pool {
+  pgPool ??= new Pool({ connectionString: process.env.MATCH_DATABASE_URL, max: 2, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000, allowExitOnIdle: true });
+  return pgPool;
+}
+
+function postgresStatements(client: Pool | PoolClient): MatchDatabase {
+  return statements(async ({ sql, args }) => {
+    let index = 0;
+    const statement = sql.replace(/\?/g, () => `$${++index}`);
+    const result = await client.query(statement, args);
+    return { rows: result.rows, rowsAffected: result.rowCount ?? 0 };
+  });
+}
+
+export function getStudentDatabase(): MatchDatabase {
+  return process.env.MATCH_DATABASE_URL ? postgresStatements(postgres()) : statements(async (statement) => (await connect()).execute(statement));
+}
+
+export async function writeTransaction<T>(callback: (db: MatchDatabase) => Promise<T>): Promise<T> {
+  if (process.env.MATCH_DATABASE_URL) {
+    const client = await postgres().connect();
+    try {
+      await client.query("BEGIN");
+      const result = await callback(postgresStatements(client));
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const client = await connect();
+  const transaction: Transaction = await client.transaction("write");
+  try {
+    const result = await callback(statements((statement) => transaction.execute(statement)));
+    await transaction.commit();
+    return result;
+  } finally {
+    transaction.close();
+  }
 }
 
 export function hashPassword(password: string, salt: string): Buffer {
   return scryptSync(password, salt, 64);
 }
 
-export function provisionStudent(email: string, password: string, role: "student" | "contributor" | "admin" = "student"): void {
+export async function provisionStudent(email: string, password: string, role: "student" | "contributor" | "admin" = "student"): Promise<void> {
   const salt = randomBytes(16).toString("hex");
-  const db = getStudentDatabase();
-  db.exec("BEGIN IMMEDIATE");
+  let authUserId: string | null = null;
   try {
-    if (role === "contributor" && !db.prepare("SELECT 1 FROM contributor_requests WHERE email = ? AND status = 'approved'").get(email)) {
-      throw new Error("The contributor request must be approved before provisioning.");
-    }
-    const row = db.prepare("INSERT INTO students (email, salt, password_hash) VALUES (?, ?, ?)")
-      .run(email, salt, hashPassword(password, salt).toString("hex"));
-    if (role !== "student") db.prepare("INSERT INTO contributor_accounts VALUES (?, ?)").run(row.lastInsertRowid, role === "admin" ? 1 : 0);
-    db.exec("COMMIT");
+    await writeTransaction(async (db) => {
+      if (role === "contributor" && !await db.prepare("SELECT 1 FROM contributor_requests WHERE email = ? AND status = 'approved'").get(email)) {
+        throw new Error("The contributor request must be approved before provisioning.");
+      }
+      if (usesSupabase()) {
+        const existing = await db.prepare("SELECT id FROM students WHERE email = ?").get(email);
+        if (existing) throw new Error("This email already has a MATCH account.");
+        const { data, error } = await supabaseAdmin().admin.createUser({ email, password, email_confirm: true });
+        if (error || !data.user) throw new Error("Supabase could not create the account.");
+        authUserId = data.user.id;
+      }
+      const row = authUserId
+        ? await db.prepare("INSERT INTO students (email, salt, password_hash, auth_user_id) VALUES (?, '', '', ?) RETURNING id").get(email, authUserId)
+        : await db.prepare("INSERT INTO students (email, salt, password_hash) VALUES (?, ?, ?) RETURNING id").get(email, salt, hashPassword(password, salt).toString("hex"));
+      if (typeof row?.id !== "number") throw new Error("Account creation did not return a student ID.");
+      if (role !== "student") await db.prepare("INSERT INTO contributor_accounts VALUES (?, ?)").run(row.id, role === "admin" ? 1 : 0);
+    });
   } catch (error) {
-    db.exec("ROLLBACK");
+    if (authUserId) {
+      const compensation = await supabaseAdmin().admin.deleteUser(authUserId);
+      if (compensation.error) console.error("Could not remove an incomplete Supabase account.");
+    }
     throw error;
   }
 }
@@ -128,11 +229,18 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function createStudentSession(email: string, password: string): string | null {
+export async function createStudentSession(email: string, password: string): Promise<string | null> {
   const db = getStudentDatabase();
   const now = Math.floor(Date.now() / 1000);
+  if (usesSupabase()) {
+    const authUserId = await verifySupabasePassword(email, password);
+    if (!authUserId) return null;
+    const student = await db.prepare("SELECT id FROM students WHERE auth_user_id = ? AND email = ?").get(authUserId, email);
+    return typeof student?.id === "number" ? createSessionForId(student.id, now) : null;
+  }
+
   const cutoff = now - 15 * 60;
-  const student = db.prepare(`
+  const student = await db.prepare(`
     UPDATE students
       SET attempts = CASE WHEN window_start <= ? THEN 1 ELSE attempts + 1 END,
           window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END
@@ -144,20 +252,25 @@ export function createStudentSession(email: string, password: string): string | 
   if (typeof student?.id !== "number" || typeof student.password_hash !== "string"
     || !timingSafeEqual(candidate, Buffer.from(student.password_hash, "hex"))) return null;
 
+  await db.prepare("UPDATE students SET attempts = 0 WHERE id = ?").run(student.id);
+  return createSessionForId(student.id, now);
+}
+
+async function createSessionForId(studentId: number, now: number): Promise<string> {
+  const db = getStudentDatabase();
   const token = randomBytes(32).toString("base64url");
-  db.prepare("DELETE FROM student_sessions WHERE expires_at <= ?").run(now);
-  db.prepare("INSERT INTO student_sessions VALUES (?, ?, ?)").run(hashToken(token), student.id, now + sessionDuration);
-  db.prepare("UPDATE students SET attempts = 0 WHERE id = ?").run(student.id);
+  await db.prepare("DELETE FROM student_sessions WHERE expires_at <= ?").run(now);
+  await db.prepare("INSERT INTO student_sessions VALUES (?, ?, ?)").run(hashToken(token), studentId, now + sessionDuration);
   return token;
 }
 
-export function findStudentSession(token: string | undefined): number | null {
+export async function findStudentSession(token: string | undefined): Promise<number | null> {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  const row = getStudentDatabase().prepare("SELECT student_id FROM student_sessions WHERE token_hash = ? AND expires_at > ?")
+  const row = await getStudentDatabase().prepare("SELECT student_id FROM student_sessions WHERE token_hash = ? AND expires_at > ?")
     .get(hashToken(token), Math.floor(Date.now() / 1000));
   return typeof row?.student_id === "number" ? row.student_id : null;
 }
 
-export function revokeStudentSession(token: string): void {
-  getStudentDatabase().prepare("DELETE FROM student_sessions WHERE token_hash = ?").run(hashToken(token));
+export async function revokeStudentSession(token: string): Promise<void> {
+  await getStudentDatabase().prepare("DELETE FROM student_sessions WHERE token_hash = ?").run(hashToken(token));
 }

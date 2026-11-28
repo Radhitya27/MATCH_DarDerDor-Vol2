@@ -3,7 +3,7 @@
 import { CalendarDays } from "lucide-react";
 import type { ReactElement } from "react";
 import { ButtonLink } from "@/components/ui/Button";
-import { formatDate, getOpportunityStatus, getEligibility } from "../student.logic";
+import { formatDate, getOpportunityStatus } from "../student.logic";
 import { getTodayDate } from "../student.data";
 import type { EligibilityResult, Opportunity, OpportunityStatus } from "../student.types";
 import { useStudentPreview } from "../StudentPreviewProvider";
@@ -13,8 +13,8 @@ import { SourceReviewWarning } from "./SourceInformation";
 import styles from "../student.module.css";
 
 export function OpportunityCard({ opportunity }: Readonly<{ opportunity: Opportunity }>): ReactElement {
-  const { state } = useStudentPreview();
-  const eligibility: EligibilityResult = getEligibility(opportunity, state.profile);
+  const { evaluate } = useStudentPreview();
+  const eligibility: EligibilityResult = evaluate(opportunity).eligibility;
   const status: OpportunityStatus = getOpportunityStatus(opportunity, getTodayDate());
   return <article className={styles.opportunityCard}>
     <div className={styles.posterFrame}><img src={opportunity.poster} alt="" /><span className={styles.posterLabel}>{opportunity.category}</span></div>

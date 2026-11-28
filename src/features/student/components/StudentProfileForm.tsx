@@ -33,7 +33,7 @@ export function StudentProfileForm(): ReactElement {
     try {
       const profile: unknown = {
         fullName: readRequiredField(data, "fullName").trim(), studyProgram: readRequiredField(data, "studyProgram").trim(), faculty: readRequiredField(data, "faculty").trim(),
-        entryYear: Number(entryYear), semester: Number(semester), gpaRange: data.get("gpaRange"), incomeRange: data.get("incomeRange"),
+        enrollmentStatus: data.get("enrollmentStatus"), entryYear: Number(entryYear), semester: Number(semester), gpaRange: data.get("gpaRange"), incomeRange: data.get("incomeRange"),
       };
       if (!isStudentProfile(profile) || profile.entryYear > maximumEntryYear) throw new FormValidationError("Please check your entry year, semester, and required profile fields.");
       await saveProfile(profile);
@@ -58,6 +58,9 @@ export function StudentProfileForm(): ReactElement {
           <Field id="faculty" name="faculty" label="Faculty / school" type="text" defaultValue={state.profile.faculty} placeholder="e.g. STEI" maxLength={100} required />
           <Field id="entryYear" name="entryYear" label="Entry year" type="number" min={2000} max={maximumEntryYear} step={1} value={entryYear} onChange={(event: ChangeEvent<HTMLInputElement>): void => { setEntryYear(event.currentTarget.value); }} required />
           <Field id="semester" name="semester" label="Current semester" type="number" min={1} max={14} step={1} value={semester} onChange={(event: ChangeEvent<HTMLInputElement>): void => { setSemester(event.currentTarget.value); }} hint="You can update this manually each semester." required />
+          <SelectField id="enrollmentStatus" name="enrollmentStatus" label="Enrollment status" defaultValue={state.profile.enrollmentStatus ?? ""}>
+            <option value="">Not provided</option><option value="active">Active</option><option value="inactive">Inactive</option>
+          </SelectField>
           <SelectField id="gpaRange" name="gpaRange" label="GPA range" defaultValue={state.profile.gpaRange}>{gpaOptions.map((option): ReactElement => <option value={option.value} key={option.value}>{option.label}</option>)}</SelectField>
           <div className={styles.fullWidth}><SelectField id="incomeRange" name="incomeRange" label="Household income range (optional)" defaultValue={state.profile.incomeRange}>{incomeOptions.map((option): ReactElement => <option value={option.value} key={option.value}>{option.label}</option>)}</SelectField><p className={styles.helper}>Combined monthly parent or guardian income. You can leave this private; matching may need your review.</p></div>
         </div>
