@@ -17,7 +17,7 @@ export async function sendMatchEmail(to: string, subject: string, text: string, 
 }
 
 export function matchAppOrigin(): string | null {
-  const configured = process.env.MATCH_APP_ORIGIN;
+  const configured = process.env.MATCH_APP_ORIGIN ?? process.env.RENDER_EXTERNAL_URL;
   if (!configured) return null;
   try {
     const url = new URL(configured);

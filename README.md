@@ -68,3 +68,20 @@ installed where the browser supports it and shows an offline reconnect page.
 
 Contributor entry and verification are manual. AI extraction is optional
 in the proposal and is outside this MVP.
+
+### Deploy on Render
+
+Use the repository's `render.yaml` to create a Blueprint in Render.
+The Blueprint uses a paid Starter web service and a 1 GB persistent disk.
+Keep the service at one instance because both the site and worker use that
+disk. The service listens on Render's `PORT` and checks `/sign-in` for health.
+
+After deployment, use the Render service shell to provision the first
+student or administrator using the local provisioning command above.
+Keep the service's existing `MATCH_DB_PATH`. To enable self-service
+registration, password reset, and emailed reminders, add
+`MATCH_RESEND_API_KEY` and `MATCH_MAIL_FROM` as service secrets. Render supplies
+`RENDER_EXTERNAL_URL` as the default origin for email links. Set
+`MATCH_APP_ORIGIN` if you use a different public URL. The Blueprint's start
+command runs the reminder worker every 15 minutes on the web instance,
+so it does not need a separate Render cron service.
