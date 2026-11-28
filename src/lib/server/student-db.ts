@@ -1,7 +1,9 @@
+import { supabaseRootCertificate } from "./supabase-ca.ts";
 import { supabaseAdmin, verifySupabasePassword } from "./supabase-auth.ts";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Pool } from "pg";
 import type { PoolClient } from "pg";
+import { rootCertificates } from "node:tls";
 import { pathToFileURL } from "node:url";
 import { createClient } from "@libsql/client";
 import type { Client, ResultSet, Transaction } from "@libsql/client";
@@ -152,7 +154,22 @@ export function usesSupabase(): boolean {
 let pgPool: Pool | undefined;
 
 function postgres(): Pool {
-  pgPool ??= new Pool({ connectionString: postgresUrl(), max: 2, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000, allowExitOnIdle: true });
+  if (pgPool) return pgPool;
+  const connectionString = postgresUrl();
+  if (!connectionString) throw new Error("Configure the PostgreSQL connection.");
+  const url = new URL(connectionString);
+  const supabaseHost = url.hostname.endsWith(".pooler.supabase.com") || url.hostname.endsWith(".supabase.co");
+  if (supabaseHost) {
+    // pg lets URI TLS options override the explicit SSL configuration.
+    for (const option of ["ssl", "sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) {
+      url.searchParams.delete(option);
+    }
+  }
+  pgPool = new Pool({
+    connectionString: supabaseHost ? url.href : connectionString,
+    ssl: supabaseHost ? { ca: [...rootCertificates, supabaseRootCertificate], rejectUnauthorized: true } : undefined,
+    max: 2, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000, allowExitOnIdle: true,
+  });
   return pgPool;
 }
 
