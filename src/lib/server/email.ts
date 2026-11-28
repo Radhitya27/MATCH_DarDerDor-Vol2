@@ -1,9 +1,49 @@
-export function canSendEmail(): boolean {
+import nodemailer from "nodemailer";
+
+function resendIsConfigured(): boolean {
   return Boolean(process.env.MATCH_RESEND_API_KEY && process.env.MATCH_MAIL_FROM);
 }
 
+function gmailCredentials() {
+  const email = process.env.MATCH_GMAIL_ADDRESS?.trim();
+  const password = process.env.MATCH_GMAIL_APP_PASSWORD?.replace(/\s/g, "");
+  return email && /^[a-z0-9.+_-]+@gmail\.com$/i.test(email) && password && /^[a-z0-9]{16}$/i.test(password)
+    ? { user: email, pass: password }
+    : null;
+}
+
+export function canSendEmail(): boolean {
+  return resendIsConfigured() || Boolean(gmailCredentials());
+}
+
 export async function sendMatchEmail(to: string, subject: string, text: string, key: string): Promise<void> {
-  if (!canSendEmail()) throw new Error("MATCH email provider is unavailable.");
+  if (!resendIsConfigured()) {
+    const credentials = gmailCredentials();
+    if (!credentials) throw new Error("MATCH email provider is unavailable.");
+    const smtp = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: credentials,
+      connectionTimeout: 8_000,
+      greetingTimeout: 8_000,
+      socketTimeout: 15_000,
+    });
+    try {
+      await smtp.sendMail({
+        from: { name: "MATCH", address: credentials.user },
+        to, subject, text,
+        messageId: `<${key}@gmail.com>`,
+      });
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? error.code : undefined;
+      const safeCode = typeof code === "string" && /^[A-Z0-9_]{1,30}$/.test(code) ? ` (${code})` : "";
+      throw new Error(`MATCH Gmail SMTP delivery failed${safeCode}.`);
+    } finally {
+      smtp.close();
+    }
+    return;
+  }
   const response = await fetch(process.env.MATCH_MAIL_API_URL ?? "https://api.resend.com/emails", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(15_000),
     headers: {

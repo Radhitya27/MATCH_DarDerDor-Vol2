@@ -32,8 +32,10 @@ optional local-only account mode still accepts a private SQLite file through
    - `SUPABASE_SERVICE_ROLE_KEY` — the project's server service-role credential
      for approved provisioning and password recovery.
    - `CRON_SECRET` — a random secret for the Vercel Cron request.
-   - `MATCH_RESEND_API_KEY` and `MATCH_MAIL_FROM` — a Resend key and verified
-     sender for registration, resets, and reminders.
+   - For email verification, resets, and reminders, configure either a Resend
+     key and verified sender (`MATCH_RESEND_API_KEY`, `MATCH_MAIL_FROM`) or
+     Gmail SMTP (`MATCH_GMAIL_ADDRESS`, `MATCH_GMAIL_APP_PASSWORD`). MATCH uses
+     Resend when both Resend variables are set.
    - Optional `MATCH_APP_ORIGIN` — the canonical production HTTPS origin;
      otherwise Vercel supplies the production domain.
 3. Deploy from Vercel. Verify `/sign-in`, `/demo`, `/api/health`, account registration from
@@ -47,6 +49,16 @@ Registration sends a one-time link before the user sets a password.
 Supabase Auth stores and checks hosted passwords. MATCH issues its own
 HttpOnly session after a successful check to enforce student and contributor
 roles in the application.
+
+## Use Gmail without a custom domain
+
+Use a dedicated Gmail account for MATCH. Turn on Google 2-Step Verification,
+then create an App Password at <https://myaccount.google.com/apppasswords>.
+In the Vercel Production environment, set `MATCH_GMAIL_ADDRESS` to the
+sending Gmail address and `MATCH_GMAIL_APP_PASSWORD` to the Google App
+Password as a sensitive variable. Redeploy and verify registration from
+an ITB inbox the team controls. Gmail SMTP uses port 465 with TLS and is
+intended for a small pilot subject to Google's sending limits.
 
 ## Provision contributor and admin accounts
 
