@@ -1,3 +1,4 @@
+import { emailConfigurationStatus } from "@/lib/server/email";
 import { hasEmailAccounts } from "@/lib/server/email-accounts";
 import { getStudentDatabase, hasStudentDatabase, usesSupabase } from "@/lib/server/student-db";
 import { supabaseAuthConfigured } from "@/lib/server/supabase-auth";
@@ -19,8 +20,10 @@ export async function GET() {
   }
 
   const authConfigured = database && (!usesSupabase() || supabaseAuthConfigured());
+  const emailConfigured = authConfigured && hasEmailAccounts();
+  if (authConfigured && !emailConfigured) console.info("MATCH email configuration incomplete", emailConfigurationStatus());
   return Response.json(
-    { database, authConfigured, emailConfigured: authConfigured && hasEmailAccounts() },
+    { database, authConfigured, emailConfigured },
     { status: authConfigured ? 200 : 503, headers: { "Cache-Control": "no-store" } },
   );
 }

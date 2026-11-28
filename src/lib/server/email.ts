@@ -4,10 +4,21 @@ function resendIsConfigured(): boolean {
   return Boolean(process.env.MATCH_RESEND_API_KEY && process.env.MATCH_MAIL_FROM);
 }
 
+export function emailConfigurationStatus() {
+  const address = process.env.MATCH_GMAIL_ADDRESS?.trim() ?? "";
+  const password = process.env.MATCH_GMAIL_APP_PASSWORD?.replace(/\s/g, "") ?? "";
+  return {
+    originConfigured: Boolean(matchAppOrigin()),
+    gmailAddress: !address ? "missing" : /^[a-z0-9.+_-]+@gmail\.com$/i.test(address) ? "valid-format" : "invalid-format",
+    gmailAppPassword: !password ? "missing" : /^[a-z0-9]{16}$/i.test(password) ? "valid-format" : "invalid-format",
+  };
+}
+
 function gmailCredentials() {
   const email = process.env.MATCH_GMAIL_ADDRESS?.trim();
   const password = process.env.MATCH_GMAIL_APP_PASSWORD?.replace(/\s/g, "");
-  return email && /^[a-z0-9.+_-]+@gmail\.com$/i.test(email) && password && /^[a-z0-9]{16}$/i.test(password)
+  const status = emailConfigurationStatus();
+  return email && password && status.gmailAddress === "valid-format" && status.gmailAppPassword === "valid-format"
     ? { user: email, pass: password }
     : null;
 }
