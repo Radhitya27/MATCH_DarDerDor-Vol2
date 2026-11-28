@@ -7,8 +7,8 @@ import type { Opportunity } from "../student.types";
 import { useStudentPreview } from "../StudentPreviewProvider";
 
 export function SaveOpportunityButton({ opportunity, variant }: Readonly<{ opportunity: Opportunity; variant: "primary" | "secondary" }>): ReactElement {
-  const { state, saveOpportunity } = useStudentPreview();
+  const { state, saveOpportunity, pending } = useStudentPreview();
   return state.savedIds.includes(opportunity.id)
     ? <ButtonLink href="/board" variant={variant}><Check size={16} aria-hidden="true" />Saved</ButtonLink>
-    : <Button type="button" variant={variant} aria-label={`Save ${opportunity.title}`} onClick={(): void => { saveOpportunity(opportunity.id); }}><Bookmark size={16} aria-hidden="true" />Save</Button>;
+    : <Button type="button" disabled={pending} variant={variant} aria-label={`Save ${opportunity.title}`} onClick={(): void => { saveOpportunity(opportunity.id); }}><Bookmark size={16} aria-hidden="true" />Save</Button>;
 }

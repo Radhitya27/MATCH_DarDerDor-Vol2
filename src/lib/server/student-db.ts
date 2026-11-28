@@ -29,6 +29,69 @@ export function getStudentDatabase(): DatabaseSync {
       student_id INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
       profile_json TEXT NOT NULL CHECK(json_valid(profile_json))
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS email_tokens (
+      token_hash TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      purpose TEXT NOT NULL CHECK(purpose IN ('register', 'reset')),
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS email_tokens_recipient ON email_tokens(email, purpose);
+    CREATE TABLE IF NOT EXISTS delivered_reminders (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      opportunity_id TEXT NOT NULL,
+      deadline TEXT NOT NULL,
+      offset_days INTEGER NOT NULL,
+      PRIMARY KEY(student_id, opportunity_id, deadline, offset_days)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS student_planning (
+      student_id INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
+      planning_json TEXT NOT NULL CHECK(json_valid(planning_json))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS contributor_accounts (
+      student_id INTEGER PRIMARY KEY REFERENCES students(id) ON DELETE CASCADE,
+      admin INTEGER NOT NULL DEFAULT 0 CHECK(admin IN (0, 1))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS contributor_requests (
+      email TEXT PRIMARY KEY,
+      organization TEXT NOT NULL,
+      affiliation TEXT NOT NULL,
+      proof TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'rejected'))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS listing_posters (
+      id TEXT PRIMARY KEY,
+      mime TEXT NOT NULL,
+      content BLOB NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS catalogue (
+      id TEXT PRIMARY KEY,
+      owner_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+      published_data TEXT CHECK(published_data IS NULL OR json_valid(published_data)),
+      data TEXT NOT NULL CHECK(json_valid(data)),
+      status TEXT NOT NULL CHECK(status IN ('draft', 'pending', 'published'))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS requirement_reports (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      opportunity_id TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      resolved INTEGER NOT NULL DEFAULT 0 CHECK(resolved IN (0, 1)),
+      PRIMARY KEY(student_id, opportunity_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS teammate_interests (
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      opportunity_id TEXT NOT NULL,
+      PRIMARY KEY(student_id, opportunity_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS teammate_requests (
+      sender_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      recipient_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      opportunity_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'accepted', 'declined')),
+      PRIMARY KEY(sender_id, recipient_id, opportunity_id),
+      CHECK(sender_id != recipient_id)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS student_sessions (
       token_hash TEXT PRIMARY KEY,
       student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
@@ -39,17 +102,29 @@ export function getStudentDatabase(): DatabaseSync {
   return db;
 }
 
-function hashPassword(password: string, salt: string): Buffer {
+export function hashPassword(password: string, salt: string): Buffer {
   return scryptSync(password, salt, 64);
 }
 
-export function provisionStudent(email: string, password: string): void {
+export function provisionStudent(email: string, password: string, role: "student" | "contributor" | "admin" = "student"): void {
   const salt = randomBytes(16).toString("hex");
-  getStudentDatabase().prepare("INSERT INTO students (email, salt, password_hash) VALUES (?, ?, ?)")
-    .run(email, salt, hashPassword(password, salt).toString("hex"));
+  const db = getStudentDatabase();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (role === "contributor" && !db.prepare("SELECT 1 FROM contributor_requests WHERE email = ? AND status = 'approved'").get(email)) {
+      throw new Error("The contributor request must be approved before provisioning.");
+    }
+    const row = db.prepare("INSERT INTO students (email, salt, password_hash) VALUES (?, ?, ?)")
+      .run(email, salt, hashPassword(password, salt).toString("hex"));
+    if (role !== "student") db.prepare("INSERT INTO contributor_accounts VALUES (?, ?)").run(row.lastInsertRowid, role === "admin" ? 1 : 0);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 

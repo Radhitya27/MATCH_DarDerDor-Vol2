@@ -1,17 +1,18 @@
 "use client";
 
+import { submitContributorRequest } from "@/lib/server/contributor-actions";
 import { useRouter } from "next/navigation";
 import type { FormEvent, ReactElement } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, SelectField } from "@/components/ui/Field";
 import { requestContributorAccess } from "../auth.service";
-import { readRequiredField, validateProofUrl } from "../auth.validation";
+import { FormValidationError, readRequiredField, validateProofUrl } from "../auth.validation";
 import { useSubmission } from "../hooks/useSubmission";
 import { AccountTypeSelector } from "./AccountTypeSelector";
 import { FormFeedback } from "./FormFeedback";
 import styles from "./auth.module.css";
 
-export function ContributorRequestForm(): ReactElement {
+export function ContributorRequestForm({ accountMode }: { accountMode: boolean }): ReactElement {
   const router = useRouter();
   const { state, submit } = useSubmission();
 
@@ -19,12 +20,15 @@ export function ContributorRequestForm(): ReactElement {
     event.preventDefault();
     const data: FormData = new FormData(event.currentTarget);
     await submit(async (): Promise<string> => {
-      await requestContributorAccess({
+      const request = {
         organization: readRequiredField(data, "organization").trim(),
         email: readRequiredField(data, "email").trim(),
         affiliation: readRequiredField(data, "affiliation"),
         proofUrl: validateProofUrl(readRequiredField(data, "proofUrl")),
-      });
+      };
+      if (accountMode) {
+        if (!await submitContributorRequest(request)) throw new FormValidationError("Check the organization, email, and proof link.");
+      } else await requestContributorAccess(request);
       router.push("/contributor/pending");
       return "Your contributor access request has been submitted.";
     });
@@ -49,7 +53,7 @@ export function ContributorRequestForm(): ReactElement {
         <FormFeedback state={state} />
         <div className={styles.submitButton}><Button type="submit" variant="primary" disabled={state.status === "submitting"}>{state.status === "submitting" ? "Submitting request…" : "Submit request"}</Button></div>
       </form>
-      <p className={styles.footerText}>Access approval is required. Once approved, you will receive an email to activate your account.</p>
+      <p className={styles.footerText}>{accountMode ? "The MATCH team will review your affiliation before creating your account." : "Access approval is required. Once approved, you will receive an email to activate your account."}</p>
     </div>
   );
 }

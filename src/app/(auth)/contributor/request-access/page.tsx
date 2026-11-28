@@ -1,3 +1,4 @@
+import { hasStudentDatabase } from "@/lib/server/student-db";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
 import { ContributorRequestForm } from "@/features/auth/components/ContributorRequestForm";
@@ -5,5 +6,5 @@ import { ContributorRequestForm } from "@/features/auth/components/ContributorRe
 export const metadata: Metadata = { title: "Request contributor access" };
 
 export default function ContributorRequestPage(): ReactElement {
-  return <ContributorRequestForm />;
+  return <ContributorRequestForm accountMode={hasStudentDatabase()} />;
 }

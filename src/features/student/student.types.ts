@@ -1,3 +1,5 @@
+import type { Note } from "./planning";
+
 export type GpaRange = "" | "below-2.75" | "2.75-2.99" | "3.00-3.24" | "3.25-3.49" | "3.50-4.00";
 export type IncomeRange = "" | "below-3m" | "3m-5m" | "5m-10m" | "above-10m";
 export type StudentProfile = Readonly<{
@@ -18,6 +20,8 @@ export type StudentPreviewState = Readonly<{
   savedIds: readonly string[];
   readyDocumentIds: readonly string[];
   notes: string;
+  noteItems?: readonly Note[];
+  clashDays?: number;
   teamSizes: Readonly<Record<string, number>>;
 }>;
 export type OpportunityStatus = "open" | "closed" | "results";
@@ -37,6 +41,7 @@ export type Opportunity = Readonly<{
   faculties?: readonly string[];
   officialRequirements?: readonly OfficialRequirement[];
   documents: readonly string[];
+  customDocumentLabels?: Readonly<Record<string, string>>;
   poster: string;
   description: string;
   listingType: "application" | "results";

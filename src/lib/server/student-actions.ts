@@ -1,16 +1,21 @@
 "use server";
 
+import { applyPlanningEdit, planningFields } from "@/features/student/planning";
+import type { Planning, PlanningEdit } from "@/features/student/planning";
+import { currentStudentId, isContributor } from "./account";
+import { getPublishedOpportunities } from "./catalogue";
+import { readPlanning, writePlanning } from "./planning-store";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getTodayDate } from "@/features/student/student.data";
-import { isStudentProfile } from "@/features/student/student.logic";
+import { createInitialPreview, getTodayDate } from "@/features/student/student.data";
+import { isStudentProfile, parsePreviewState } from "@/features/student/student.logic";
 import type { StudentProfile } from "@/features/student/student.types";
 import { createStudentSession, findStudentSession, getStudentDatabase, hasStudentDatabase, revokeStudentSession, sessionCookie, sessionDuration } from "./student-db";
 
-export async function signInStudent(email: string, password: string): Promise<boolean> {
-  if (!hasStudentDatabase() || typeof email !== "string" || typeof password !== "string" || email.length > 254 || !password || password.length > 256) return false;
+export async function signInStudent(email: string, password: string): Promise<"student" | "contributor" | null> {
+  if (!hasStudentDatabase() || typeof email !== "string" || typeof password !== "string" || email.length > 254 || !password || password.length > 256) return null;
   const token = createStudentSession(email.trim().toLowerCase(), password);
-  if (token === null) return false;
+  if (token === null) return null;
   const jar = await cookies();
   const previous = jar.get(sessionCookie)?.value;
   if (previous) revokeStudentSession(previous);
@@ -18,7 +23,8 @@ export async function signInStudent(email: string, password: string): Promise<bo
     httpOnly: true, sameSite: "lax", path: "/", maxAge: sessionDuration,
     secure: process.env.NODE_ENV === "production" && process.env.MATCH_INSECURE_LOCAL_COOKIE !== "1",
   });
-  return true;
+  const studentId = findStudentSession(token);
+  return studentId !== null && isContributor(studentId) ? "contributor" : "student";
 }
 
 export async function signOutStudent(): Promise<void> {
@@ -34,7 +40,7 @@ export async function signOutStudent(): Promise<void> {
 export async function persistStudentProfile(profile: StudentProfile): Promise<string | null> {
   if (!hasStudentDatabase()) return "Account services are unavailable.";
   const studentId = findStudentSession((await cookies()).get(sessionCookie)?.value);
-  if (studentId === null) return "Your session has expired. Sign in again to save your profile.";
+  if (studentId === null || isContributor(studentId)) return "Your session has expired. Sign in again to save your profile.";
   const today = getTodayDate();
   const academicYear = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 8 ? 1 : 0);
   if (!isStudentProfile(profile) || profile.entryYear > academicYear || profile.fullName.length > 80
@@ -46,4 +52,77 @@ export async function persistStudentProfile(profile: StudentProfile): Promise<st
     ON CONFLICT(student_id) DO UPDATE SET profile_json = excluded.profile_json
   `).run(studentId, JSON.stringify(data));
   return null;
+}
+
+export async function editStudentPlanning(edit: PlanningEdit): Promise<Planning | null> {
+  const studentId = await currentStudentId();
+  if (studentId === null || isContributor(studentId)) return null;
+  const db = getStudentDatabase();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = applyPlanningEdit(readPlanning(studentId), edit, getPublishedOpportunities());
+    if (result) writePlanning(studentId, result);
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export async function deleteStudentAccount(form: FormData): Promise<void> {
+  const studentId = await currentStudentId();
+  if (studentId === null || isContributor(studentId) || form.get("confirm") !== "DELETE") return;
+  const db = getStudentDatabase();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("DELETE FROM email_tokens WHERE email = (SELECT email FROM students WHERE id = ?)").run(studentId);
+    db.prepare("DELETE FROM students WHERE id = ?").run(studentId);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+  (await cookies()).delete(sessionCookie);
+  redirect("/sign-in");
+}
+
+export async function migrateStudentPlanning(raw: string): Promise<Planning | null> {
+  const studentId = await currentStudentId();
+  if (studentId === null || isContributor(studentId) || typeof raw !== "string" || raw.length > 30_000) return null;
+  const baseline = createInitialPreview(getTodayDate());
+  let state;
+  try {
+    state = parsePreviewState({ ...JSON.parse(raw), profile: baseline.profile });
+  } catch {
+    return null;
+  }
+  const opportunities = getPublishedOpportunities();
+  const eligibleIds = new Set(opportunities.map((item) => item.id));
+  const documentIds = new Set(opportunities.flatMap((item) => item.documents));
+  const planning = planningFields({
+    ...state,
+    notes: state.notes.slice(0, 10000),
+    noteItems: undefined,
+    clashDays: undefined,
+    savedIds: [...new Set(state.savedIds.filter((id) => eligibleIds.has(id)))],
+    readyDocumentIds: [...new Set(state.readyDocumentIds.filter((id) => documentIds.has(id)))],
+    teamSizes: Object.fromEntries(Object.entries(state.teamSizes).filter(([id]) => eligibleIds.has(id))),
+  });
+  getStudentDatabase().prepare("INSERT OR IGNORE INTO student_planning VALUES (?, ?)").run(studentId, JSON.stringify(planning));
+  return readPlanning(studentId);
+}
+
+export async function reportRequirementError(form: FormData): Promise<boolean> {
+  const studentId = await currentStudentId();
+  if (studentId === null || isContributor(studentId)) return false;
+  const id = form.get("opportunity");
+  const message = form.get("message");
+  if (typeof message !== "string" || message.trim().length < 5 || message.length > 500
+    || !getPublishedOpportunities().some((item) => item.id === id)) return false;
+  getStudentDatabase().prepare(`
+    INSERT INTO requirement_reports (student_id, opportunity_id, message, created_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(student_id, opportunity_id) DO UPDATE SET message = excluded.message, created_at = excluded.created_at, resolved = 0
+  `).run(studentId, String(id), message.trim(), new Date().toISOString());
+  return true;
 }

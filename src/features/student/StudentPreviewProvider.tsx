@@ -1,10 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { persistStudentProfile } from "@/lib/server/student-actions";
+import { editStudentPlanning, migrateStudentPlanning, persistStudentProfile } from "@/lib/server/student-actions";
 import { createInitialPreview, createSampleOpportunities, getTodayDate } from "./student.data";
-import { isOpenOpportunity, isStudentProfile, parsePreviewState } from "./student.logic";
+import { applyPlanningEdit, planningFields } from "./planning";
+import type { Note, PlanningEdit } from "./planning";
+import { isStudentProfile, parsePreviewState } from "./student.logic";
 import type { Opportunity, ReminderPreferences, StudentPreviewState, StudentProfile } from "./student.types";
 import styles from "./student.module.css";
 
@@ -13,47 +15,52 @@ type StudentPreview = Readonly<{
   opportunities: readonly Opportunity[];
   accountMode: boolean;
   saveProfile: (profile: StudentProfile) => Promise<void>;
-  saveReminders: (reminders: ReminderPreferences) => void;
+  saveReminders: (reminders: ReminderPreferences, clashDays: number) => Promise<boolean>;
+  pending: boolean;
   saveOpportunity: (id: string) => void;
   removeOpportunity: (id: string) => void;
   saveTeamSize: (id: string, count: number) => void;
   toggleDocument: (id: string) => void;
-  saveNotes: (notes: string) => void;
+  putNote: (note: Note) => Promise<boolean>;
+  deleteNote: (id: string) => Promise<boolean>;
   clearPreview: () => void;
 }>;
 type PreviewLoadState = Readonly<{ status: "loading" }> | Readonly<{ status: "ready"; data: StudentPreviewState }> | Readonly<{ status: "error"; message: string }>;
-type AccountWorkspace = Readonly<{ storageKey: string; initial: StudentPreviewState; opportunities: readonly Opportunity[] }>;
+type AccountWorkspace = Readonly<{ legacyStorageKey: string; initial: StudentPreviewState; opportunities: readonly Opportunity[] }>;
 const previewKey: string = "match.student-preview.v1";
 const StudentPreviewContext = createContext<StudentPreview | null>(null);
 
-function readPlanning(storageKey: string, initial: StudentPreviewState, accountMode: boolean): StudentPreviewState {
-  const stored = localStorage.getItem(storageKey);
-  if (stored === null) return initial;
-  const value: unknown = JSON.parse(stored);
-  if (accountMode) {
-    const planning = parsePreviewState({ ...Object(value), profile: createInitialPreview(initial.anchorDate).profile });
-    return { ...planning, profile: initial.profile };
-  }
-  return parsePreviewState(value);
-}
-
 export function StudentPreviewProvider({ children, account }: Readonly<{ children: ReactNode; account: AccountWorkspace | null }>): ReactElement {
-  const storageKey = account?.storageKey ?? previewKey;
-  const [loadState, setLoadState] = useState<PreviewLoadState>({ status: "loading" });
+  const busy = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [loadState, setLoadState] = useState<PreviewLoadState>(account ? { status: "ready", data: account.initial } : { status: "loading" });
   const [storageError, setStorageError] = useState<string | null>(null);
 
-  useEffect((): void => {
+  useEffect(() => {
+    let active = true;
     try {
-      setLoadState({ status: "ready", data: readPlanning(storageKey, account?.initial ?? createInitialPreview(getTodayDate()), account !== null) });
+      if (account) {
+        const legacy = localStorage.getItem(account.legacyStorageKey);
+        if (legacy) {
+          void migrateStudentPlanning(legacy).then((result) => {
+            if (result) localStorage.removeItem(account.legacyStorageKey);
+            if (active && result) setLoadState({ status: "ready", data: { ...account.initial, ...result } });
+          }).catch(() => { if (active) setStorageError("Previous browser data could not be imported."); });
+        }
+        return () => { active = false; };
+      }
+      const stored = localStorage.getItem(previewKey);
+      setLoadState({ status: "ready", data: stored ? parsePreviewState(JSON.parse(stored)) : createInitialPreview(getTodayDate()) });
     } catch (error: unknown) {
+      if (account) return;
       if (!(error instanceof SyntaxError || error instanceof TypeError || error instanceof DOMException)) throw error;
-      console.error("Could not load student preview", { storageKey, error });
+      console.error("Could not load student preview", error);
       setLoadState({ status: "error", message: "Your saved preview could not be loaded. Check browser storage permissions, or reset this preview." });
     }
-  }, [account, storageKey]);
+  }, [account]);
 
   function clearPreview(): void {
-    localStorage.removeItem(storageKey);
+    localStorage.removeItem(previewKey);
     setStorageError(null);
     setLoadState({ status: "ready", data: account?.initial ?? createInitialPreview(getTodayDate()) });
   }
@@ -66,11 +73,10 @@ export function StudentPreviewProvider({ children, account }: Readonly<{ childre
 
   function commit(nextState: StudentPreviewState): void {
     try {
-      const { profile, ...planning } = nextState;
-      localStorage.setItem(storageKey, JSON.stringify(account ? planning : { ...planning, profile }));
+      localStorage.setItem(previewKey, JSON.stringify(nextState));
     } catch (error: unknown) {
       if (!(error instanceof DOMException)) throw error;
-      console.error("Could not save student preview", { storageKey, error });
+      console.error("Could not save student preview", error);
       setStorageError("Changes could not be saved. Check your browser storage permissions and try again.");
       throw error;
     }
@@ -92,29 +98,38 @@ export function StudentPreviewProvider({ children, account }: Readonly<{ childre
       commit({ ...state, profile });
     }
   }
-  function saveReminders(reminders: ReminderPreferences): void { commit({ ...state, reminders }); }
-  function saveOpportunity(id: string): void {
-    const opportunity: Opportunity | undefined = opportunities.find((item: Opportunity): boolean => item.id === id);
-    if (opportunity === undefined || !isOpenOpportunity(opportunity, getTodayDate())) throw new RangeError(`Only open applications can be saved: ${id}`);
-    if (state.savedIds.includes(id)) return;
-    commit({ ...state, savedIds: [...state.savedIds, id] });
+  async function edit(edit: PlanningEdit): Promise<boolean> {
+    if (busy.current) return false;
+    busy.current = true;
+    setPending(true);
+    setStorageError(null);
+    try {
+      const result = account ? await editStudentPlanning(edit) : applyPlanningEdit(planningFields(state), edit, opportunities);
+      if (!result) throw new Error("The change is unavailable. Refresh the page and try again.");
+      if (account) {
+        setLoadState((current) => current.status === "ready" ? { status: "ready", data: { ...current.data, ...result } } : current);
+      } else commit({ ...state, ...result });
+      return true;
+    } catch (error) {
+      console.error("Could not save planning change", error);
+      setStorageError("Changes could not be saved. Refresh the page and try again.");
+      return false;
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
   }
-  function removeOpportunity(id: string): void {
-    if (!state.savedIds.includes(id)) throw new RangeError(`The opportunity is not on your board: ${id}`);
-    commit({ ...state, savedIds: state.savedIds.filter((savedId: string): boolean => savedId !== id) });
-  }
-  function saveTeamSize(id: string, count: number): void {
-    if (!opportunities.some((item: Opportunity): boolean => item.id === id && item.teamRequirement !== null)) throw new RangeError(`This opportunity does not require a team: ${id}`);
-    if (!Number.isInteger(count) || count < 0 || count > 50) throw new RangeError("Team size must be a whole number between 0 and 50.");
-    commit({ ...state, teamSizes: { ...state.teamSizes, [id]: count } });
-  }
-  function toggleDocument(id: string): void {
-    if (!opportunities.some((item: Opportunity): boolean => item.documents.includes(id))) throw new RangeError(`Unknown preview document: ${id}`);
-    commit({ ...state, readyDocumentIds: state.readyDocumentIds.includes(id) ? state.readyDocumentIds.filter((readyId: string): boolean => readyId !== id) : [...state.readyDocumentIds, id] });
-  }
-  function saveNotes(notes: string): void { commit({ ...state, notes }); }
 
-  return <StudentPreviewContext.Provider value={{ state, opportunities, accountMode: account !== null, saveProfile, saveReminders, saveOpportunity, removeOpportunity, saveTeamSize, toggleDocument, saveNotes, clearPreview }}>
+  return <StudentPreviewContext.Provider value={{
+    state, opportunities, accountMode: account !== null, pending, saveProfile, clearPreview,
+    saveReminders: (reminders, clashDays) => edit({ kind: "preferences", reminders, clashDays }),
+    saveOpportunity: (id) => { void edit({ kind: "save", id }); },
+    removeOpportunity: (id) => { void edit({ kind: "remove", id }); },
+    saveTeamSize: (id, count) => { void edit({ kind: "team", id, count }); },
+    toggleDocument: (id) => { void edit({ kind: "document", id, ready: !state.readyDocumentIds.includes(id) }); },
+    putNote: (note) => edit({ kind: "put-note", note }),
+    deleteNote: (id) => edit({ kind: "delete-note", id }),
+  }}>
     {storageError && <div className={styles.storageError} role="alert">{storageError}</div>}
     {children}
   </StudentPreviewContext.Provider>;

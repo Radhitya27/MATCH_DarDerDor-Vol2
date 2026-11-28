@@ -1,23 +1,28 @@
 "use client";
 
+import { requestAccountEmail } from "@/lib/server/email-account-actions";
+
 import { Mail } from "lucide-react";
 import type { FormEvent, ReactElement } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { requestPasswordReset } from "../auth.service";
-import { readRequiredField } from "../auth.validation";
+import { FormValidationError, readRequiredField } from "../auth.validation";
 import { useSubmission } from "../hooks/useSubmission";
 import { FormFeedback } from "./FormFeedback";
 import styles from "./auth.module.css";
 
-export function ForgotPasswordForm(): ReactElement {
+export function ForgotPasswordForm({ emailAccounts }: { emailAccounts: boolean }): ReactElement {
   const { state, submit } = useSubmission();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const data: FormData = new FormData(event.currentTarget);
     await submit(async (): Promise<string> => {
-      await requestPasswordReset({ email: readRequiredField(data, "email").trim() });
+      const email = readRequiredField(data, "email").trim();
+      if (emailAccounts) {
+        if (!await requestAccountEmail(email, "reset")) throw new FormValidationError("Email could not be sent. Please try again.");
+      } else await requestPasswordReset({ email });
       return "If an account is registered with this email, we will send a password reset link. Please check your inbox and spam folder.";
     });
   }

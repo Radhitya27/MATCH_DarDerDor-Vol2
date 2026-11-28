@@ -12,11 +12,12 @@ import type { EligibilityResult, Opportunity, OpportunityStatus, RequirementResu
 import { useStudentPreview } from "../StudentPreviewProvider";
 import { EligibilityBadge } from "./EligibilityBadge";
 import { SaveOpportunityButton } from "./SaveOpportunityButton";
+import { RequirementReport } from "./RequirementReport";
 import { SourceInformation } from "./SourceInformation";
 import styles from "../student.module.css";
 
 export function OpportunityDetails({ id }: Readonly<{ id: string }>): ReactElement {
-  const { state, opportunities, saveProfile } = useStudentPreview();
+  const { state, opportunities, accountMode, saveProfile } = useStudentPreview();
   const [saveError, setSaveError] = useState(false);
   const opportunity: Opportunity | undefined = opportunities.find((item: Opportunity): boolean => item.id === id);
   if (opportunity === undefined) throw new RangeError(`Unknown opportunity: ${id}`);
@@ -46,7 +47,8 @@ export function OpportunityDetails({ id }: Readonly<{ id: string }>): ReactEleme
           {state.profile.entryYear > 0 && state.profile.gpaRange === "" && eligibility.requirements.some((item) => item.profileValue === "Not provided" && /IPK|GPA/.test(item.label)) && <form className={styles.inlineProfileForm} onSubmit={handleGpaUpdate}><SelectField id="inline-gpa" name="gpaRange" label="Add your missing GPA range" required defaultValue=""><option value="" disabled>Select a GPA range</option>{gpaOptions.filter((item): boolean => item.value !== "").map((item): ReactElement => <option value={item.value} key={item.value}>{item.label}</option>)}</SelectField><Button type="submit" variant="secondary">Update GPA range</Button></form>}
           {eligibility.status !== "eligible" && <Link href="/profile" className={styles.textLink}>Update my profile</Link>}
         </section> : <section className={styles.surface}><h2>Recipient announcement</h2><p className={styles.muted}>This is a sample results announcement, not an open application. It cannot be saved as an active application or marked ready to submit.</p></section>}
-        {status !== "results" && <section className={styles.surface} aria-labelledby="required-documents-heading"><h2 id="required-documents-heading">Required documents</h2><p className={styles.muted}>You can review this list before saving the opportunity.</p>{opportunity.documents.length === 0 && <p>See the official announcement for the document list.</p>}<ul className={styles.documentList}>{opportunity.documents.map((documentId: string): ReactElement => <li key={documentId}>{documentLabels[documentId]}</li>)}</ul>{opportunity.teamRequirement !== null && <p className={styles.muted}>Team requirement: {opportunity.teamRequirement.minimum}–{opportunity.teamRequirement.maximum} members, including you.</p>}<div className={styles.formActions}><ButtonLink href={`/opportunities/${id}/checklist`} variant="secondary">Open checklist</ButtonLink><ButtonLink href={`/opportunities/${id}/readiness`} variant="secondary">View readiness</ButtonLink></div></section>}
+        {status !== "results" && <section className={styles.surface} aria-labelledby="required-documents-heading"><h2 id="required-documents-heading">Required documents</h2><p className={styles.muted}>You can review this list before saving the opportunity.</p>{opportunity.documents.length === 0 && <p>See the official announcement for the document list.</p>}<ul className={styles.documentList}>{opportunity.documents.map((documentId: string): ReactElement => <li key={documentId}>{opportunity.customDocumentLabels?.[documentId] ?? documentLabels[documentId] ?? documentId}</li>)}</ul>{opportunity.teamRequirement !== null && <p className={styles.muted}>Team requirement: {opportunity.teamRequirement.minimum}–{opportunity.teamRequirement.maximum} members, including you.</p>}<div className={styles.formActions}><ButtonLink href={`/opportunities/${id}/checklist`} variant="secondary">Open checklist</ButtonLink><ButtonLink href={`/opportunities/${id}/readiness`} variant="secondary">View readiness</ButtonLink></div></section>}
+        {accountMode && status !== "results" && <RequirementReport id={id} />}
       </div>
     </div>
   </>;

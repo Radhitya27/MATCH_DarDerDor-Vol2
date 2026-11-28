@@ -1,3 +1,4 @@
+import { InstallSupport } from "@/components/layout/InstallSupport";
 import type { Metadata } from "next";
 import type { ReactElement, ReactNode } from "react";
 import "@fontsource/inter/400.css";
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<InstallSupport /></body>
     </html>
   );
 }

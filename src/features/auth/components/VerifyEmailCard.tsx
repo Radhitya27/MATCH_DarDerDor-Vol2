@@ -1,25 +1,31 @@
 "use client";
 
+import { completeAccountEmail } from "@/lib/server/email-account-actions";
 import { Mail } from "lucide-react";
 import type { FormEvent, ReactElement } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { verifyStudentEmail } from "../auth.service";
-import { FormValidationError } from "../auth.validation";
+import { FormValidationError, readRequiredField, validateNewPassword } from "../auth.validation";
 import { useAuthLinkToken } from "../hooks/useAuthLinkToken";
 import { useSubmission } from "../hooks/useSubmission";
 import { FormFeedback } from "./FormFeedback";
+import { NewPasswordFields } from "./NewPasswordFields";
 import { ResendVerificationForm } from "./ResendVerificationForm";
 import styles from "./auth.module.css";
 
-export function VerifyEmailCard(): ReactElement {
+export function VerifyEmailCard({ emailAccounts }: { emailAccounts: boolean }): ReactElement {
   const link = useAuthLinkToken();
   const { state, submit } = useSubmission();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    const data = new FormData(event.currentTarget);
     await submit(async (): Promise<string> => {
       if (link.status !== "ready") throw new FormValidationError("Open the verification link from your ITB inbox to verify your email.");
-      await verifyStudentEmail({ token: link.token });
+      if (emailAccounts) {
+        const password = validateNewPassword(readRequiredField(data, "password"), readRequiredField(data, "confirmation"));
+        if (!await completeAccountEmail(link.token, password, "register")) throw new FormValidationError("This link expired or has already been used.");
+      } else await verifyStudentEmail({ token: link.token });
       return "Your ITB email is verified. Sign in to continue and complete your student profile.";
     });
   }
@@ -32,10 +38,11 @@ export function VerifyEmailCard(): ReactElement {
       {link.status === "missing" && <p className={styles.statusDescription}>After creating your account, open the verification link in your ITB inbox. Check your spam folder if you cannot find it.</p>}
       {link.status === "ready" && state.status !== "success" && <form className={styles.form} onSubmit={handleSubmit} aria-busy={state.status === "submitting"}>
         <p className={styles.statusDescription}>Confirm your email to continue setting up your student account.</p>
+        {emailAccounts && <NewPasswordFields />}
         <FormFeedback state={state} />
         <Button type="submit" variant="primary" disabled={state.status === "submitting"}>{state.status === "submitting" ? "Verifying email…" : "Verify email"}</Button>
       </form>}
-      {state.status === "success" ? <FormFeedback state={state} /> : link.status !== "loading" && <ResendVerificationForm />}
+      {state.status === "success" ? <FormFeedback state={state} /> : link.status !== "loading" && <ResendVerificationForm emailAccounts={emailAccounts} />}
       <ButtonLink href="/sign-in" variant="secondary">Back to sign in</ButtonLink>
     </div>
   );

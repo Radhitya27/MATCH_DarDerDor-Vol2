@@ -34,7 +34,7 @@ export function PersonalBoard(): ReactElement {
   const active: readonly Opportunity[] = saved.filter((item: Opportunity): boolean => isOpenOpportunity(item, today));
   const closed: readonly Opportunity[] = saved.filter((item: Opportunity): boolean => !isOpenOpportunity(item, today));
   const visible: readonly Opportunity[] = (group === "active" ? active : closed).filter((item: Opportunity): boolean => category === "all" || item.category === category);
-  const clashes: readonly DeadlineClash[] = findDeadlineClashes(active, state.readyDocumentIds, today, 3);
+  const clashes: readonly DeadlineClash[] = findDeadlineClashes(active, state.readyDocumentIds, today, state.clashDays ?? 3);
   return <>
     <div className={styles.pageHeading}><div><p className={styles.eyebrow}>Make room for what comes next</p><h1>Personal board</h1><p>Keep active applications in focus. Past applications stay in their own section.</p></div><Link href="/board/ready" className={styles.textLink}>Ready to submit</Link></div>
     <div className={styles.boardToolbar}><div className={styles.filterRow} role="group" aria-label="Saved application status"><button type="button" aria-pressed={group === "active"} onClick={(): void => { setGroup("active"); }}>Active ({active.length})</button><button type="button" aria-pressed={group === "closed"} onClick={(): void => { setGroup("closed"); }}>Closed / past ({closed.length})</button></div><SelectField id="board-category" label="Category" value={category} onChange={(event: ChangeEvent<HTMLSelectElement>): void => { setCategory(event.currentTarget.value); }}><option value="all">All saved categories</option><option value="scholarship">Scholarships</option><option value="competition">Competitions</option></SelectField></div>

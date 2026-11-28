@@ -13,10 +13,10 @@ export function ChecklistProgress({ opportunity, readyDocumentIds }: Readonly<{ 
 }
 
 export function DocumentChecklist({ opportunity }: Readonly<{ opportunity: Opportunity }>): ReactElement {
-  const { state, toggleDocument } = useStudentPreview();
+  const { state, toggleDocument, pending, accountMode } = useStudentPreview();
   return <div className={styles.checklist}>
     <ChecklistProgress opportunity={opportunity} readyDocumentIds={state.readyDocumentIds} />
-    {opportunity.documents.map((id: string): ReactElement => <label className={`${styles.checkboxRow} ${styles.documentRow}`} key={id}><input type="checkbox" checked={state.readyDocumentIds.includes(id)} onChange={(): void => { toggleDocument(id); }} /><span>{documentLabels[id]}</span><span aria-hidden="true" className={`${styles.badge} ${state.readyDocumentIds.includes(id) ? styles.open : styles.deadlineBadge}`}>{state.readyDocumentIds.includes(id) ? "Prepared" : "Pending"}</span></label>)}
-    <p className={styles.helper}>Changes autosave in this browser. A prepared document is reused across every opportunity that needs it. No document files are uploaded.</p>
+    {opportunity.documents.map((id: string): ReactElement => <label className={`${styles.checkboxRow} ${styles.documentRow}`} key={id}><input type="checkbox" disabled={pending} checked={state.readyDocumentIds.includes(id)} onChange={(): void => { toggleDocument(id); }} /><span>{opportunity.customDocumentLabels?.[id] ?? documentLabels[id] ?? id}</span><span aria-hidden="true" className={`${styles.badge} ${state.readyDocumentIds.includes(id) ? styles.open : styles.deadlineBadge}`}>{state.readyDocumentIds.includes(id) ? "Prepared" : "Pending"}</span></label>)}
+    <p className={styles.helper}>{accountMode ? "Changes are saved to your account." : "Changes are saved in this browser."} A prepared document is reused across every opportunity that needs it. No document files are uploaded.</p>
   </div>;
 }

@@ -342,3 +342,12 @@
   .documentRow > .badge { margin-left: 30px; }
   .sectionHeading:has(.autosaveBadge) { flex-wrap: wrap; }
 }
+
+.calendarLayout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: 1rem; align-items: start; }
+.monthGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 1rem; }
+.monthGrid > strong { text-align: center; padding: .4rem 0; font-size: .75rem; }
+.calendarDay { border: 1px solid #e3ebe7; min-height: 4.5rem; padding: .25rem; font-size: .75rem; overflow-wrap: anywhere; }
+.calendarDay[aria-current="date"] { background: #e2f4eb; }
+.calendarDay a { display: block; font-weight: 600; padding-top: .2rem; }
+@media (max-width: 950px) { .calendarLayout { grid-template-columns: minmax(0, 1fr); } }
+.contributorMain { width: min(70rem, calc(100% - 2rem)); margin: 0 auto; display: grid; gap: 1rem; }

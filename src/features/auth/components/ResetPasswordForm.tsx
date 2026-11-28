@@ -1,5 +1,7 @@
 "use client";
 
+import { completeAccountEmail } from "@/lib/server/email-account-actions";
+
 import type { FormEvent, ReactElement } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { resetPassword } from "../auth.service";
@@ -10,7 +12,7 @@ import { FormFeedback } from "./FormFeedback";
 import { NewPasswordFields } from "./NewPasswordFields";
 import styles from "./auth.module.css";
 
-export function ResetPasswordForm(): ReactElement {
+export function ResetPasswordForm({ emailAccounts }: { emailAccounts: boolean }): ReactElement {
   const link = useAuthLinkToken();
   const { state, submit } = useSubmission();
 
@@ -19,7 +21,10 @@ export function ResetPasswordForm(): ReactElement {
     const data: FormData = new FormData(event.currentTarget);
     await submit(async (): Promise<string> => {
       if (link.status !== "ready") throw new FormValidationError("Open the reset link from your email before setting a new password.");
-      await resetPassword({ token: link.token, password: validateNewPassword(readRequiredField(data, "password"), readRequiredField(data, "confirmation")) });
+      const password = validateNewPassword(readRequiredField(data, "password"), readRequiredField(data, "confirmation"));
+      if (emailAccounts) {
+        if (!await completeAccountEmail(link.token, password, "reset")) throw new FormValidationError("This link expired or has already been used.");
+      } else await resetPassword({ token: link.token, password });
       return "Your password has been updated. Sign in with your new password.";
     });
   }

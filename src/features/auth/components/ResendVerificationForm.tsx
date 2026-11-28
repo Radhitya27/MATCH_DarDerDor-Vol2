@@ -1,22 +1,27 @@
 "use client";
 
+import { requestAccountEmail } from "@/lib/server/email-account-actions";
+
 import type { FormEvent, ReactElement } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { resendVerificationEmail } from "../auth.service";
-import { readRequiredField, validateStudentEmail } from "../auth.validation";
+import { FormValidationError, readRequiredField, validateStudentEmail } from "../auth.validation";
 import { useSubmission } from "../hooks/useSubmission";
 import { FormFeedback } from "./FormFeedback";
 import styles from "./auth.module.css";
 
-export function ResendVerificationForm(): ReactElement {
+export function ResendVerificationForm({ emailAccounts }: { emailAccounts: boolean }): ReactElement {
   const { state, submit } = useSubmission();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const data: FormData = new FormData(event.currentTarget);
     await submit(async (): Promise<string> => {
-      await resendVerificationEmail({ email: validateStudentEmail(readRequiredField(data, "email")) });
+      const email = validateStudentEmail(readRequiredField(data, "email"));
+      if (emailAccounts) {
+        if (!await requestAccountEmail(email, "register")) throw new FormValidationError("Email could not be sent. Please try again.");
+      } else await resendVerificationEmail({ email });
       return "If this account is waiting for verification, we will send a new link. Please check your inbox and spam folder.";
     });
   }

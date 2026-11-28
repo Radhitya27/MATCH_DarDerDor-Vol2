@@ -1,8 +1,10 @@
 import { provisionStudent } from "../src/lib/server/student-db.ts";
 
 const email = process.argv[2]?.trim().toLowerCase();
-if (!process.env.MATCH_DB_PATH || !email || !/^[^\s@]+@(?:[a-z0-9-]+\.)*itb\.ac\.id$/.test(email)) {
-  console.error("Set MATCH_DB_PATH and pass the student's ITB email address.");
+const role = process.argv[3] ?? "student";
+const emailPattern = role === "student" ? /^[^\s@]+@(?:[a-z0-9-]+\.)*itb\.ac\.id$/ : /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+if (!["student", "contributor", "admin"].includes(role) || !process.env.MATCH_DB_PATH || !email || !emailPattern.test(email)) {
+  console.error("Set MATCH_DB_PATH and pass an email and role (student, contributor, or admin). Students need an ITB email.");
   process.exit(1);
 }
 
@@ -15,5 +17,5 @@ if (password.length < 12 || password.length > 256) {
   process.exit(1);
 }
 
-provisionStudent(email, password);
-console.log("Student account created.");
+provisionStudent(email, password, role);
+console.log("Account created.");
