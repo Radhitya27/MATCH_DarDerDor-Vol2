@@ -6,8 +6,12 @@ import { getStudentDatabase, hashPassword, hashToken, hasStudentDatabase, provis
 type Purpose = "register" | "reset";
 const itbEmail = /^[^\s@]+@(?:[a-z0-9-]+\.)*itb\.ac\.id$/;
 
+export function canCompleteAccountLink(): boolean {
+  return hasStudentDatabase() && (!usesSupabase() || supabaseAuthConfigured());
+}
+
 export function hasEmailAccounts(): boolean {
-  return hasStudentDatabase() && canSendEmail() && Boolean(matchAppOrigin()) && (!usesSupabase() || supabaseAuthConfigured());
+  return canCompleteAccountLink() && canSendEmail() && Boolean(matchAppOrigin());
 }
 
 export async function emailAccountLink(emailInput: unknown, purpose: Purpose): Promise<void> {
@@ -39,7 +43,7 @@ export async function emailAccountLink(emailInput: unknown, purpose: Purpose): P
 }
 
 export async function applyEmailAccountLink(token: unknown, password: unknown, purpose: Purpose): Promise<boolean> {
-  if (!hasEmailAccounts() || typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)
+  if (!canCompleteAccountLink() || typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)
     || typeof password !== "string" || password.length < 8 || password.length > 256) return false;
   const db = getStudentDatabase();
   const hashed = hashToken(token);
