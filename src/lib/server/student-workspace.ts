@@ -1,20 +1,20 @@
-import { cookies } from "next/headers";
+import { isStudentDemo } from "./demo-mode";
 import { redirect } from "next/navigation";
 import { getPublishedOpportunities } from "./catalogue";
-import { isContributor } from "./account";
+import { currentStudentId, isContributor } from "./account";
 import { readPlanning } from "./planning-store";
 import { createInitialPreview, createSampleOpportunities, getTodayDate } from "@/features/student/student.data";
 import { getApplicationReadiness, isStudentProfile } from "@/features/student/student.logic";
 import type { StudentProfile } from "@/features/student/student.types";
-import { findStudentSession, getStudentDatabase, hasStudentDatabase, sessionCookie } from "./student-db";
+import { getStudentDatabase, hasStudentDatabase } from "./student-db";
 
 export async function getWorkspaceOpportunities() {
-  return hasStudentDatabase() ? getPublishedOpportunities() : createSampleOpportunities(getTodayDate());
+  return hasStudentDatabase() && !await isStudentDemo() ? getPublishedOpportunities() : createSampleOpportunities(getTodayDate());
 }
 
 export async function getStudentAccount() {
-  if (!hasStudentDatabase()) return null;
-  const studentId = await findStudentSession((await cookies()).get(sessionCookie)?.value);
+  if (!hasStudentDatabase() || await isStudentDemo()) return null;
+  const studentId = await currentStudentId();
   if (studentId === null) redirect("/sign-in");
   if (await isContributor(studentId)) redirect("/contributor/workspace");
   const row = await getStudentDatabase().prepare("SELECT profile_json FROM student_profiles WHERE student_id = ?").get(studentId);

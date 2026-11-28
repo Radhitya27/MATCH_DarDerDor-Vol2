@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { openStudentDemo } from "@/lib/server/demo-actions";
+import { Button } from "@/components/ui/Button";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { proposalScholarships } from "@/features/student/official-opportunities";
@@ -17,6 +19,7 @@ export default function DemoPage() {
     <header className={styles.header}><BrandLogo href="/sign-in" /><Link href="/sign-in">Sign in to MATCH</Link></header>
     <main className={`${styles.main} ${styles.contributorMain}`}>
       <h1>Student demo</h1>
+      <form action={openStudentDemo}><Button type="submit" variant="primary">Open interactive demo</Button></form>
       <p>{profile.fullName} · {profile.studyProgram} · Semester {profile.semester} · GPA 3.25–3.49. The announcements below are archived.</p>
       {proposalScholarships.map((item) => <article className={styles.surface} key={item.id}>
         <h2>{item.title}</h2><p>Deadline {formatDate(item.deadline)}</p>

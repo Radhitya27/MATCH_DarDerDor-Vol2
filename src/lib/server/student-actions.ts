@@ -3,6 +3,7 @@
 import { applyPlanningEdit, planningFields } from "@/features/student/planning";
 import type { Planning, PlanningEdit } from "@/features/student/planning";
 import { supabaseAdmin } from "./supabase-auth";
+import { studentDemoCookie } from "./demo-mode";
 import { currentStudentId, isContributor } from "./account";
 import { getPublishedOpportunities } from "./catalogue";
 import { readPlanning, writePlanning } from "./planning-store";
@@ -20,6 +21,7 @@ export async function signInStudent(email: string, password: string): Promise<"s
   const jar = await cookies();
   const previous = jar.get(sessionCookie)?.value;
   if (previous) await revokeStudentSession(previous);
+  jar.delete(studentDemoCookie);
   jar.set(sessionCookie, token, {
     httpOnly: true, sameSite: "lax", path: "/", maxAge: sessionDuration,
     secure: process.env.NODE_ENV === "production" && process.env.MATCH_INSECURE_LOCAL_COOKIE !== "1",
@@ -40,7 +42,7 @@ export async function signOutStudent(): Promise<void> {
 
 export async function persistStudentProfile(profile: StudentProfile): Promise<string | null> {
   if (!hasStudentDatabase()) return "Account services are unavailable.";
-  const studentId = await findStudentSession((await cookies()).get(sessionCookie)?.value);
+  const studentId = await currentStudentId();
   if (studentId === null || await isContributor(studentId)) return "Your session has expired. Sign in again to save your profile.";
   const today = getTodayDate();
   const academicYear = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 8 ? 1 : 0);

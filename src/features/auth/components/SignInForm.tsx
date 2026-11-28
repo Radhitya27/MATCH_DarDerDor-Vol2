@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { openStudentDemo } from "@/lib/server/demo-actions";
 import { signInStudent } from "@/lib/server/student-actions";
 import type { FormEvent, ReactElement } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -48,7 +49,7 @@ export function SignInForm({ accountMode, contributor = false, emailAccounts = f
         {!emailAccounts && <p>Use the account provided by the MATCH team.</p>}
         {emailAccounts && !contributor && <ButtonLink href="/sign-up" variant="secondary">Create student account</ButtonLink>}
         {!contributor && <ButtonLink href="/contributor/sign-in" variant="secondary">Contributor sign in</ButtonLink>}
-        {!contributor && <Link className={styles.subtleLink} href="/demo">Returning student demo</Link>}
+        {!contributor && <form action={openStudentDemo}><Button type="submit" variant="secondary">Returning student demo</Button></form>}
         <Link className={styles.textLink} href="/contributor/request-access">Request contributor access</Link>
       </> : <>
       <div className={styles.alternativeActions}>

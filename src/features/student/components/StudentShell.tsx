@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactElement, ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
+import { exitStudentDemo } from "@/lib/server/demo-actions";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { getInitials } from "../student.logic";
 import { useStudentPreview } from "../StudentPreviewProvider";
@@ -42,7 +44,7 @@ export function StudentShell({ children }: Readonly<{ children: ReactNode }>): R
           </nav>
         </aside>
         <main id="student-content" className={styles.main} tabIndex={-1}>
-          {!accountMode && <div className={styles.previewNotice}><span className={styles.previewBadge}>Student preview</span><span>Sample opportunities · Changes stay in this browser. No real account or reminders are connected.</span></div>}
+          {!accountMode && <div className={styles.previewNotice}><span className={styles.previewBadge}>Student preview</span><span>Sample opportunities · Changes stay in this browser.</span><form action={exitStudentDemo}><Button type="submit" variant="secondary">Exit student demo</Button></form></div>}
           {children}
           <footer className={styles.footer}>MATCH · Matching Opportunities for Campus Talents</footer>
         </main>
