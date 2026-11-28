@@ -46,8 +46,8 @@ export function SignInForm({ accountMode, contributor = false, emailAccounts = f
         <div className={styles.submitButton}><Button type="submit" variant="primary" disabled={state.status === "submitting"}>{state.status === "submitting" ? "Signing in…" : "Sign in"}</Button></div>
       </form>
       {accountMode ? <>
-        {!emailAccounts && <p>Use the account provided by the MATCH team.</p>}
-        {emailAccounts && !contributor && <ButtonLink href="/sign-up" variant="secondary">Create student account</ButtonLink>}
+        {!emailAccounts && <p>Existing MATCH accounts can sign in. Self-service registration is temporarily unavailable.</p>}
+        {!contributor && <ButtonLink href="/sign-up" variant="secondary">Create student account</ButtonLink>}
         {!contributor && <ButtonLink href="/contributor/sign-in" variant="secondary">Contributor sign in</ButtonLink>}
         {!contributor && <form action={openStudentDemo}><Button type="submit" variant="secondary">Returning student demo</Button></form>}
         <Link className={styles.textLink} href="/contributor/request-access">Request contributor access</Link>
