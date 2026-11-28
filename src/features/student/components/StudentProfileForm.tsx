@@ -37,7 +37,7 @@ export function StudentProfileForm(): ReactElement {
       };
       if (!isStudentProfile(profile) || profile.entryYear > maximumEntryYear) throw new FormValidationError("Please check your entry year, semester, and required profile fields.");
       await saveProfile(profile);
-      setFeedback({ status: "success", message: accountMode ? "Profile saved. Your eligibility has been updated." : "Profile saved in this browser. Your sample recommendations have been updated." });
+      setFeedback({ status: "success", message: accountMode ? "Profile saved. Your eligibility has been updated." : "Profile saved in this browser. Your recommendations have been updated." });
     } catch (error: unknown) {
       const message = error instanceof FormValidationError || (accountMode && error instanceof Error && error.name === "ProfileSaveError")
         ? error.message : "Your profile could not be saved. Please try again.";

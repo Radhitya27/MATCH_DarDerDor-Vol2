@@ -5,7 +5,7 @@ export const proposalScholarships: readonly Opportunity[] = [
     id: "badjatex-2024", title: "Beasiswa Badjatex 2024", organizer: "PT Bandung Djaja Textile · ITB",
     category: "scholarship", deadline: "2024-04-30", listingType: "application", sourceUrl: "https://kemahasiswaan.itb.ac.id/index.php/announcement/2231",
     lastConfirmedAt: "2026-11-28", description: "Archived scholarship for ITB undergraduates in the Craft study program.",
-    poster: "/images/sample-scholarship.svg", teamRequirement: null,
+    poster: "/images/posters/badjatex-2024.png", teamRequirement: null,
     documents: ["enrollmentLetter", "signedTranscript", "motivationLetter", "noOtherScholarship", "badjatexCase"],
     officialRequirements: [
       { sourceText: "Mahasiswa S1 ITB program studi Kriya", rule: { kind: "study-program", values: ["Kriya", "Craft"] } },
@@ -19,7 +19,7 @@ export const proposalScholarships: readonly Opportunity[] = [
     id: "gem-undergraduate-2025", title: "GEM-ITB Undergraduate Scholarship 2025", organizer: "GEM · ITB",
     category: "scholarship", deadline: "2025-10-24", listingType: "application", sourceUrl: "https://kemahasiswaan.itb.ac.id/index.php/announcement/2605",
     lastConfirmedAt: "2026-11-28", description: "Archived undergraduate financial-need category published by ITB Student Affairs.",
-    poster: "/images/sample-scholarship.svg", teamRequirement: null,
+    poster: "/images/posters/gem-undergraduate-2025.png", teamRequirement: null,
     documents: ["biodata", "portrait", "identityCard", "studentCard", "motivationLetter", "scholarshipForm", "noOtherScholarship", "departmentRecommendation", "gemIncomeEvidence", "gemTranscript"],
     officialRequirements: [
       { sourceText: "Warga Negara Indonesia (WNI)", rule: { kind: "manual" } },
@@ -38,7 +38,6 @@ export const proposalScholarships: readonly Opportunity[] = [
 ];
 
 export const officialOpportunities: readonly Opportunity[] = [
-  ...proposalScholarships,
   {
     id: "bantuan-ukt-2026",
     title: "Bantuan UKT 2026/2027",
@@ -49,7 +48,7 @@ export const officialOpportunities: readonly Opportunity[] = [
     sourceUrl: "https://kemahasiswaan.itb.ac.id/announcement/2710",
     lastConfirmedAt: "2026-11-28",
     description: "Tuition assistance for ITB undergraduates experiencing difficulty paying education costs.",
-    poster: "/images/sample-scholarship.svg",
+    poster: "/images/posters/bantuan-ukt-2026.png",
     documents: ["identityCard", "semesterRegistration", "pipCard", "noOtherScholarship", "bankBook"],
     teamRequirement: null,
     officialRequirements: [
@@ -75,7 +74,7 @@ export const officialOpportunities: readonly Opportunity[] = [
     sourceUrl: "https://kemahasiswaan.itb.ac.id/announcement/2705",
     lastConfirmedAt: "2026-11-28",
     description: "One year of tuition assistance for ITB undergraduates with financial difficulty.",
-    poster: "/images/sample-scholarship.svg",
+    poster: "/images/posters/penunjang-studi-itb-2026.png",
     documents: ["scholarshipForm", "signedTranscript", "incomeStatement", "familyCard", "motivationLetter"],
     teamRequirement: null,
     officialRequirements: [
@@ -83,6 +82,35 @@ export const officialOpportunities: readonly Opportunity[] = [
       { sourceText: "Minimal IPK 2.80", rule: { kind: "gpa", minimum: 2.8 } },
       { sourceText: "Mahasiswa aktif S1 ITB", rule: { kind: "manual" } },
       { sourceText: "Memiliki kendala ekonomi dalam pembiayaan pendidikan", rule: { kind: "manual" } },
+    ],
+  },
+  {
+    id: "jardine-itb-2026",
+    title: "Beasiswa Sarjana Jardine – ITB 2026",
+    organizer: "Jardine · ITB",
+    category: "scholarship",
+    deadline: "2026-10-31",
+    listingType: "application",
+    sourceUrl: "https://kemahasiswaan.itb.ac.id/announcement/2704",
+    lastConfirmedAt: "2026-11-29",
+    description: "Tuition support through semester 8 and a monthly living allowance for eligible ITB undergraduates in the 2026 intake.",
+    poster: "/images/posters/jardine-itb-2026.png",
+    documents: ["scholarshipForm", "jardineCv", "motivationLetter", "jardineIncomeEvidence", "studentCard", "jardineAchievements", "jardineMidtermResults", "jardineEssay"],
+    customDocumentLabels: {
+      jardineCv: "Curriculum vitae",
+      jardineIncomeEvidence: "Parental income statement or certificate of financial hardship",
+      jardineAchievements: "Supporting achievement records or UTBK score for SNBT students",
+      jardineMidtermResults: "Screenshot of first-semester midterm results from SIX",
+      jardineEssay: "Essay on leadership",
+    },
+    teamRequirement: null,
+    officialRequirements: [
+      { sourceText: "Warga Negara Indonesia (WNI) yang berdomisili di Indonesia", rule: { kind: "manual" } },
+      { sourceText: "Memiliki prestasi akademik selama menempuh pendidikan di SMA/SMK/MA atau sederajat", rule: { kind: "manual" } },
+      { sourceText: "Memiliki komitmen untuk berpartisipasi aktif dalam program dan kegiatan yang diselenggarakan bagi penerima beasiswa", rule: { kind: "manual" } },
+      { sourceText: "Memiliki keterbatasan finansial dan berasal dari keluarga dengan kondisi ekonomi kurang mampu", rule: { kind: "manual" } },
+      { sourceText: "Bersedia mempertahankan IPK minimal 3,00 pada setiap semesternya", rule: { kind: "manual" } },
+      { sourceText: "Merupakan mahasiswa Sarjana angkatan 2026", rule: { kind: "entry-year", from: 2026, through: 2026 } },
     ],
   },
   {
@@ -95,11 +123,26 @@ export const officialOpportunities: readonly Opportunity[] = [
     sourceUrl: "https://linktr.ee/iaffebui",
     lastConfirmedAt: "2026-11-28",
     description: "The published normal registration timeline ends on 13 December 2026. Check the organizer’s booklet for the latest dates and participation rules.",
-    poster: "/images/sample-competition.svg",
+    poster: "/images/posters/iaf-28-business-case.webp",
     documents: [],
     teamRequirement: null,
     officialRequirements: [
       { sourceText: "Participation requirements in Booklet BCC The 28th IAF", rule: { kind: "manual" } },
     ],
   },
+  {
+    id: "bantuan-iom-itb-2026",
+    title: "Bantuan IOM ITB 2026/2027",
+    organizer: "Ditmawa ITB",
+    category: "scholarship",
+    deadline: "2026-10-21",
+    listingType: "results",
+    sourceUrl: "https://kemahasiswaan.itb.ac.id/announcement/2707",
+    lastConfirmedAt: "2026-11-29",
+    description: "Recipient announcement for the first semester of 2026/2027. The official announcement links to the results by assistance category.",
+    poster: "/images/posters/bantuan-iom-itb-2026.png",
+    documents: [],
+    teamRequirement: null,
+  },
+  ...proposalScholarships,
 ];

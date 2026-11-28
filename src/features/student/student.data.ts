@@ -1,3 +1,4 @@
+import { officialOpportunities } from "./official-opportunities.ts";
 import type { GpaRange, IncomeRange, Opportunity, StudentPreviewState } from "./student.types";
 
 export const gpaOptions: readonly Readonly<{ value: GpaRange; label: string }>[] = [
@@ -49,9 +50,10 @@ export function shiftDate(date: string, days: number): string {
   return shifted.toISOString().slice(0, 10);
 }
 
-/** Creates fictional opportunities for the FE preview. No entry represents a verified announcement. */
-export function createSampleOpportunities(anchorDate: string): readonly Opportunity[] {
+/** The preview keeps the official catalogue and adds fictional listings for testing. */
+export function createPreviewOpportunities(anchorDate: string): readonly Opportunity[] {
   return [
+    ...officialOpportunities,
     { id: "campus-merit", title: "Campus Merit Scholarship", organizer: "MATCH sample program", category: "scholarship", deadline: shiftDate(anchorDate, 5), minimumGpa: 3, minimumSemester: 3, maximumSemester: 8, faculties: [], documents: ["transcript", "studentCard", "statement"], poster: "/images/sample-scholarship.svg", description: "An example scholarship for active ITB undergraduates. Use it to explore eligibility, document readiness, and deadline planning.", listingType: "application", sourceUrl: null, lastConfirmedAt: anchorDate, teamRequirement: null },
     { id: "innovation-challenge", title: "Student Innovation Challenge", organizer: "MATCH sample competition", category: "competition", deadline: shiftDate(anchorDate, 7), minimumGpa: 3.4, minimumSemester: 1, maximumSemester: 8, faculties: [], documents: ["studentCard", "proposal"], poster: "/images/sample-competition.svg", description: "A sample team competition for ideas that make campus life better. Save it to plan the documents you need.", listingType: "application", sourceUrl: null, lastConfirmedAt: anchorDate, teamRequirement: { minimum: 3, maximum: 4 } },
     { id: "study-support", title: "Undergraduate Study Support", organizer: "MATCH sample program", category: "scholarship", deadline: shiftDate(anchorDate, 23), minimumGpa: 2.75, minimumSemester: 1, maximumSemester: 10, faculties: [], documents: ["studentCard", "transcript", "incomeStatement"], poster: "/images/sample-scholarship.svg", description: "A fictional study support opportunity, included to demonstrate a longer preparation window and an additional document requirement.", listingType: "application", sourceUrl: null, lastConfirmedAt: anchorDate, teamRequirement: null },

@@ -17,8 +17,9 @@ export function OpportunityCard({ opportunity }: Readonly<{ opportunity: Opportu
   const eligibility: EligibilityResult = evaluate(opportunity).eligibility;
   const status: OpportunityStatus = getOpportunityStatus(opportunity, getTodayDate());
   return <article className={styles.opportunityCard}>
-    <div className={styles.posterFrame}><img src={opportunity.poster} alt="" /><span className={styles.posterLabel}>{opportunity.category}</span></div>
+    <div className={styles.posterFrame}><img src={opportunity.poster} alt="" loading="lazy" /></div>
     <div className={styles.opportunityBody}>
+      <span className={styles.categoryLabel}>{opportunity.category}</span>
       <div className={styles.badgeRow}><span className={`${styles.badge} ${status === "open" ? styles.open : status === "results" ? styles.deadlineBadge : styles.closed}`}>{status === "open" ? "Open" : status === "closed" ? "Closed" : "Results"}</span>{status !== "results" && <EligibilityBadge status={eligibility.status} />}</div>
       <h3>{opportunity.title}</h3>
       <p className={styles.organizer}>{opportunity.organizer}</p>

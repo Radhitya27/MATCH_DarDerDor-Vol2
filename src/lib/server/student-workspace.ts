@@ -3,13 +3,13 @@ import { redirect } from "next/navigation";
 import { getPublishedOpportunities } from "./catalogue";
 import { currentStudentId, isContributor } from "./account";
 import { readPlanning } from "./planning-store";
-import { createInitialPreview, createSampleOpportunities, getTodayDate } from "@/features/student/student.data";
+import { createInitialPreview, createPreviewOpportunities, getTodayDate } from "@/features/student/student.data";
 import { getApplicationReadiness, isStudentProfile } from "@/features/student/student.logic";
 import type { StudentProfile } from "@/features/student/student.types";
 import { getStudentDatabase, hasStudentDatabase } from "./student-db";
 
 export async function getWorkspaceOpportunities() {
-  return hasStudentDatabase() && !await isStudentDemo() ? getPublishedOpportunities() : createSampleOpportunities(getTodayDate());
+  return hasStudentDatabase() && !await isStudentDemo() ? getPublishedOpportunities() : createPreviewOpportunities(getTodayDate());
 }
 
 export async function getStudentAccount() {

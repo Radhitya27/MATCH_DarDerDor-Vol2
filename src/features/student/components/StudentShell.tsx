@@ -44,7 +44,7 @@ export function StudentShell({ children }: Readonly<{ children: ReactNode }>): R
           </nav>
         </aside>
         <main id="student-content" className={styles.main} tabIndex={-1}>
-          {!accountMode && <div className={styles.previewNotice}><span className={styles.previewBadge}>Student preview</span><span>Sample opportunities · Changes stay in this browser.</span><form action={exitStudentDemo}><Button type="submit" variant="secondary">Exit student demo</Button></form></div>}
+          {!accountMode && <div className={styles.previewNotice}><span className={styles.previewBadge}>Student preview</span><span>Official and sample listings · Changes stay in this browser.</span><form action={exitStudentDemo}><Button type="submit" variant="secondary">Exit student demo</Button></form></div>}
           {children}
           <footer className={styles.footer}>MATCH · Matching Opportunities for Campus Talents</footer>
         </main>

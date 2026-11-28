@@ -7,9 +7,10 @@ import styles from "../student.module.css";
 
 export function SourceReviewWarning({ opportunity }: Readonly<{ opportunity: Opportunity }>): ReactElement | null {
   if (!needsSourceReview(opportunity, getTodayDate())) return null;
-  return <div className={styles.sourceWarning}><TriangleAlert size={16} aria-hidden="true" /><span>Confirmation needs review{opportunity.lastConfirmedAt !== null && <small>{opportunity.officialRequirements ? "Source checked" : "Sample confirmation"}: {formatDate(opportunity.lastConfirmedAt)}</small>}</span></div>;
+  return <div className={styles.sourceWarning}><TriangleAlert size={16} aria-hidden="true" /><span>Confirmation needs review{opportunity.lastConfirmedAt !== null && <small>{opportunity.sourceUrl ? "Source checked" : "Sample confirmation"}: {formatDate(opportunity.lastConfirmedAt)}</small>}</span></div>;
 }
 
 export function SourceInformation({ opportunity }: Readonly<{ opportunity: Opportunity }>): ReactElement {
-  return <div className={styles.sourceInformation}><strong>Source information</strong>{!opportunity.officialRequirements && <p>Illustrative MATCH listing.</p>}{opportunity.lastConfirmedAt !== null && <p>{opportunity.officialRequirements ? "Source checked" : "Confirmation date (sample)"}: {formatDate(opportunity.lastConfirmedAt)}</p>}<SourceReviewWarning opportunity={opportunity} />{opportunity.sourceUrl !== null ? <a className={styles.textLink} href={opportunity.sourceUrl} target="_blank" rel="noreferrer">Official source</a> : <p className={styles.helper}>An official source link is not provided for this fictional opportunity.</p>}</div>;
+  const { sourceUrl, lastConfirmedAt } = opportunity;
+  return <div className={styles.sourceInformation}><strong>Source information</strong>{!sourceUrl && <p>Illustrative MATCH listing.</p>}{lastConfirmedAt !== null && <p>{sourceUrl ? "Source checked" : "Confirmation date (sample)"}: {formatDate(lastConfirmedAt)}</p>}<SourceReviewWarning opportunity={opportunity} />{sourceUrl ? <a className={styles.textLink} href={sourceUrl} target="_blank" rel="noreferrer">Official source</a> : <p className={styles.helper}>An official source link is not provided for this fictional opportunity.</p>}</div>;
 }

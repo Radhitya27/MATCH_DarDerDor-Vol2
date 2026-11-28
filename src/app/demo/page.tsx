@@ -23,6 +23,7 @@ export default function DemoPage() {
       <p>{profile.fullName} · {profile.studyProgram} · Semester {profile.semester} · GPA 3.25–3.49. The announcements below are archived.</p>
       {proposalScholarships.map((item) => <article className={styles.surface} key={item.id}>
         <h2>{item.title}</h2><p>Deadline {formatDate(item.deadline)}</p>
+        <img className={styles.archivedPoster} src={item.poster} alt={`Poster for ${item.title}`} width={1080} height={540} />
         <div className={styles.tableScroll}><table className={styles.comparisonTable}>
           <thead><tr><th scope="col">Requirement</th><th scope="col">Result</th><th scope="col">Reason</th></tr></thead>
           <tbody>{getEligibility(item, profile).requirements.map((requirement) => <tr key={requirement.label}>

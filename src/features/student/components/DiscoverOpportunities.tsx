@@ -13,10 +13,10 @@ import { OpportunityCard } from "./OpportunityCard";
 import styles from "../student.module.css";
 
 export function DiscoverOpportunities(): ReactElement {
-  const { state, opportunities, accountMode, evaluate } = useStudentPreview();
+  const { opportunities, evaluate } = useStudentPreview();
   const [query, setQuery] = useState<string>("");
   const [category, setCategory] = useState<string>("all");
-  const [status, setStatus] = useState<string>(accountMode ? "all" : "open");
+  const [status, setStatus] = useState<string>("all");
   const [eligibility, setEligibility] = useState<string>("all");
   const today: string = getTodayDate();
   const normalizedQuery: string = query.trim().toLowerCase();
@@ -27,7 +27,7 @@ export function DiscoverOpportunities(): ReactElement {
       && (eligibility === "all" || (itemStatus !== "results" && itemEligibility === eligibility))
       && `${item.title} ${item.organizer}`.toLowerCase().includes(normalizedQuery);
   });
-  function clearFilters(): void { setQuery(""); setCategory("all"); setStatus(accountMode ? "all" : "open"); setEligibility("all"); }
+  function clearFilters(): void { setQuery(""); setCategory("all"); setStatus("all"); setEligibility("all"); }
 
   return <>
     <div className={styles.pageHeading}><div><p className={styles.eyebrow}>Find your next possibility</p><h1>Discover opportunities</h1><p>Start with open applications. Explore past listings and results when you need them.</p></div></div>

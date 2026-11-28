@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { editStudentPlanning, migrateStudentPlanning, persistStudentProfile } from "@/lib/server/student-actions";
-import { createInitialPreview, createSampleOpportunities, getTodayDate } from "./student.data";
+import { createInitialPreview, createPreviewOpportunities, getTodayDate } from "./student.data";
 import { applyPlanningEdit, planningFields } from "./planning";
 import type { Note, PlanningEdit } from "./planning";
 import { getApplicationReadiness, isStudentProfile, parsePreviewState } from "./student.logic";
@@ -72,7 +72,7 @@ export function StudentPreviewProvider({ children, account }: Readonly<{ childre
   if (loadState.status === "error") return <main className={styles.loading}><p role="alert">{loadState.message}</p><button type="button" onClick={clearPreview}>Reset preview data</button></main>;
 
   const state: StudentPreviewState = loadState.data;
-  const opportunities: readonly Opportunity[] = account?.opportunities ?? createSampleOpportunities(state.anchorDate);
+  const opportunities: readonly Opportunity[] = account?.opportunities ?? createPreviewOpportunities(state.anchorDate);
 
   function commit(nextState: StudentPreviewState): void {
     try {
