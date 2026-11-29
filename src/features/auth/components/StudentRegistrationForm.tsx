@@ -16,6 +16,7 @@ import styles from "./auth.module.css";
 export function StudentRegistrationForm({ emailAccounts }: { emailAccounts: boolean }): ReactElement {
   const router = useRouter();
   const { state, submit } = useSubmission();
+  const submitLabel = emailAccounts ? "Send verification link" : "Create account";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -35,7 +36,10 @@ export function StudentRegistrationForm({ emailAccounts }: { emailAccounts: bool
 
   return (
     <div className={styles.cardContent}>
-      <div className={styles.cardHeading}><h2>Create your account</h2><p>One profile. More possibilities.</p></div>
+      <div className={styles.cardHeading}>
+        <h2>Create your account</h2>
+        {emailAccounts && <p>Use your ITB email to get a verification link and set your MATCH password.</p>}
+      </div>
       <AccountTypeSelector currentRole="student" />
       <form className={styles.form} onSubmit={handleSubmit} aria-busy={state.status === "submitting"}>
         <Field id="email" name="email" label="ITB email" type="email" placeholder="Enter your ITB email" autoComplete="username" required />
@@ -44,7 +48,11 @@ export function StudentRegistrationForm({ emailAccounts }: { emailAccounts: bool
         <Field id="confirmation" name="confirmation" label="Confirm password" type="password" placeholder="Repeat password" autoComplete="new-password" minLength={8} required />
         </>}
         <FormFeedback state={state} />
-        <div className={styles.submitButton}><Button type="submit" variant="primary" disabled={state.status === "submitting"}>{state.status === "submitting" ? "Creating account…" : "Create account"}</Button></div>
+        <div className={styles.submitButton}>
+          <Button type="submit" variant="primary" disabled={state.status === "submitting"}>
+            {state.status === "submitting" ? "Submitting…" : submitLabel}
+          </Button>
+        </div>
       </form>
       <p className={styles.footerText}>Already registered? <Link href="/sign-in" className={styles.inlineLink}>Sign in</Link></p>
     </div>

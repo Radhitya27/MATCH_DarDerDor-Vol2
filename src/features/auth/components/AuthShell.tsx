@@ -12,14 +12,14 @@ const benefits: readonly Benefit[] = [
   { icon: CalendarDays, title: "Stay ready", description: "Meet your deadlines" },
 ];
 
-export function AuthShell({ children, accountMode }: Readonly<{ children: ReactNode; accountMode: boolean }>): ReactElement {
+export function AuthShell({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return (
     <div className={styles.page}>
       <a href="#auth-content" className="skip-link">Skip to form</a>
       <div className={styles.canvas}>
         <header className={styles.header}>
           <BrandLogo href="/sign-in" />
-          <AuthHeaderLink accountMode={accountMode} />
+          <AuthHeaderLink />
         </header>
         <main className={styles.main}>
           <section className={styles.intro} aria-labelledby="intro-heading">
